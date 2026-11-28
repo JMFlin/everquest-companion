@@ -52,3 +52,17 @@ test('quest step ids are unique within a class', () => {
     assert.equal(new Set(ids).size, ids.length, row.plan.cls)
   }
 })
+
+test('the Paladin carries SoulFire, then Fiery Avenger, then Fiery Defender', () => {
+  const firsts: string[] = []
+  for (const s of steps.PAL ?? []) if (s.part !== null && !firsts.includes(s.part)) firsts.push(s.part)
+  const order = ['SoulFire', 'Fiery Avenger', 'Fiery Defender'].map((p) => firsts.indexOf(p))
+  assert.ok(order.every((i) => i >= 0), firsts.join(', '))
+  assert.deepEqual([...order].sort((a, b) => a - b), order)
+})
+
+test('an editor aside is not a step, and a link missing a bracket still reads as text', () => {
+  const pal = (steps.PAL ?? []).map((s) => s.text)
+  assert.ok(!pal.some((t) => t.startsWith('See also')))
+  assert.ok(pal.some((t) => t.includes('give Dason Goldblade 500pp')))
+})

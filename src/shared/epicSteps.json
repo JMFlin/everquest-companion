@@ -1678,6 +1678,261 @@
   ],
   "PAL": [
     {
+      "part": "SoulFire",
+      "depth": 0,
+      "text": "A Sealed Note",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Brew/obtain Bog Juice",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Brew/obtain Edible Goo",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in 4x Drom's Champagne to Tykar Renlin in Seafarer's Roost bar in East Freeport (to receive Bunker Cell #1)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in Juice, Goo, and Bunker Cell #1 to a prisoner in West Freeport Arena prison (to receive H. K. 102)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in H. K. 102 to Assistant Kiolna in Highpass Keep bank (to receive A Sealed Note)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 0,
+      "text": "The Testimony",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Obtain A Spider Venom Sac",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Obtain Cloth Shirt",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in Cloth Shirt to Altunic Jartin (requires Amiable) in East Commons (to receive Token of Generosity)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in Venom Sac to Merko Quetalis in the North Freeport Hall of Truth (to receive Token of Bravery)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in both Tokens to Merko to spawn Guard Willia",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Kill Guard Willia (to loot Token of Truth)",
+      "era": "classic",
+      "loot": "Token of Truth"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in Truth Token to Merko (to receive Testimony)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 0,
+      "text": "The Hilt",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Kill Xicotl in Mistmoore Castle (to loot Glowing Sword Hilt)",
+      "era": "classic",
+      "loot": "Glowing Sword Hilt"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 0,
+      "text": "The Sword of Faith",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Kill Sir Lucan D'Lere (both GM and undead spawn) in West Freeport (to loot Testimony of Truth)",
+      "era": "classic",
+      "loot": "Testimony of Truth"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Obtain warmly faction with Knights of Truth (soon as you hit Warmly you can safely turn in the Testimony of Truth in the next step - Verified on EQL 8/8/2026) (see Fabian's Strings)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in Testimony of Truth to Valeron Dushire in the North Freeport Hall of Truth (to receive Brilliant Sword of Faith)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 0,
+      "text": "Note",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Obtain warmly faction with Priests of Life (see Bone Chips Qeynos or Werewolf Hunters)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in A Sealed Note to Brother Hayle in Splitpaw (to receive Note)",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 0,
+      "text": "Final Turn-ins",
+      "era": "classic"
+    },
+    {
+      "part": "SoulFire",
+      "depth": 1,
+      "text": "Turn in Note, Testimony, Glowing Sword Hilt, Brilliant Sword of Faith to Brother Hayle (to receive Soulfire)",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 0,
+      "text": "Swords",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Obtain a Ghoulbane",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Obtain a SoulFire",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 0,
+      "text": "Tome of Ages",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Obtain the Torn, burnt book",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Obtain the Torn, Frost covered book",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Turn in 1000pp and the books to Rysva To`Biath or Rineval Talyas to obtain Book of Scale",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 0,
+      "text": "Miragul's Robe and Head",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Turn in Book of Scale to Oracle of K`Arnon to obtain Miragul's Phylactery",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Hand Miragul's Phylactery to the Lich of Miragul to spawn Miragul",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Obtain Miragul's Robe and Miragul's Head by killing Miragul- Only to whoever turned in the Phylactery!",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 0,
+      "text": "Final hand-in to Inte Akera",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Obtain access to Island 4 (Pegasus Island) of Plane of Sky, this requires several keys.",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "In the Plane of Sky Efreeti room, give Dason Goldblade 500pp to spawn Inte Akera - Doing so will spawn Inte Akera in the Windmill on Island 4. Inte is a Deepwater Knight of Prexus and will unleash the Oceanlord's fury upon those deemed 'evil' in their eyes - including your raid. Inte Akera only stays up for a few minutes which is why you need to have access to Island 4 ahead of time. You can use invisibility to run up to Island 4 after spawning him.",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Give Inte Akera the Soulfire ALONE for the Blessing of Nobility. Warmly Faction Needed",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Give Inte Akera the Ghoulbane ALONE for the Blessing of Sacrifice. Warmly Faction Needed",
+      "era": "classic"
+    },
+    {
+      "part": "Fiery Avenger",
+      "depth": 1,
+      "text": "Give Inte Akera the head, robe, and both blessings (TOGETHER) for the Fiery Avenger. Warmly Faction Needed",
+      "era": "classic"
+    },
+    {
       "part": "Fiery Avenger",
       "depth": 0,
       "text": "Complete quest for The Fiery Avenger, which includes the quest for SoulFire and camping (or questing) Ghoulbane",
