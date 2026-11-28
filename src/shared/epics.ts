@@ -1,20 +1,26 @@
-// epics.ts — what each class can farm for its epic 1.0 before Kunark opens.
+// epics.ts — every item each class epic 1.0 asks you to go out and get.
 //
-// Hand-authored from docs/research/epic-prefarm-pre-kunark.md, which carries the sources and the
-// corrections behind every row. Item names are the wiki catalog's spelling (src/main/data/items.json)
-// so a loot line counts them; `era` is the expansion the wiki's era tag for that item names.
-// tests/epics.test.mts pins both against the catalog, so a rename or a re-scrape cannot drift past.
+// Hand-authored from the EQProgression class epic guides (linked in
+// docs/research/epic-prefarm-pre-kunark.md), with the EQL wiki's checklist where the two differ
+// (Cleric's classic Orb of Vapor route, Paladin's Fiery Defender). Listed: drops, ground spawns,
+// forage, vendor buys, tradeskill combines, pickpockets, plat and faction. Not listed: what an NPC
+// hands back for a turn-in; those are in the quest steps (epicSteps.json).
+//
+// Item names are the wiki catalog's spelling (src/main/data/items.json) so a loot line counts them.
+// The era is WHERE you get the item: Classic when any of its zones is a classic zone, Kunark when
+// all are Kunark (shared/zones.ts decides). tests/epics.test.mts pins names and zones.
 
 import type { ClassAbbr } from './classCombo'
+import { zoneEra } from './planner/era'
+
+/** Classic can be farmed now; Kunark waits for the expansion. */
+export type EpicEra = 'classic' | 'kunark'
 
 /**
  * How an entry is obtained. Only `drop` prints a loot line the log can count; everything else is
- * ticked by hand (vendor buys, combines, ground spawns, steals and quest rewards print no loot line).
+ * ticked by hand (vendor buys, combines, ground spawns, forage, steals and quest items print none).
  */
-/** Classic is farmable now; Kunark waits for the expansion (the wiki tags the epic chain Kunark). */
-export type EpicEra = 'classic' | 'kunark'
-
-export type EpicStepKind = 'drop' | 'ground' | 'vendor' | 'craft' | 'pickpocket' | 'quest' | 'task'
+export type EpicStepKind = 'drop' | 'ground' | 'forage' | 'vendor' | 'craft' | 'pickpocket' | 'quest' | 'task'
 
 export interface EpicStep {
   /** the item as the game prints it, or for a `task` what to do */
@@ -23,10 +29,10 @@ export interface EpicStep {
   need?: number
   /** who drops it, where, or what it costs */
   source: string
+  /** the zones it can come from, as shared/zones.ts names them; empty for vendor-anywhere and tasks */
+  zones: readonly string[]
   /** drop when absent */
   kind?: EpicStepKind
-  /** the expansion the wiki tags the item with; classic when absent */
-  era?: EpicEra
   /** only one route of the epic needs it */
   optional?: boolean
 }
@@ -41,45 +47,63 @@ export interface EpicPlan {
 }
 
 const FORAGE: readonly EpicStep[] = [
-  { name: 'Chilled Tundra Root', source: 'Forage', kind: 'ground', era: 'kunark' },
-  { name: 'Ripened Heartfruit', source: 'Forage', kind: 'ground', era: 'kunark' },
-  { name: 'Speckled Molded Mushroom', source: 'Forage', kind: 'ground', era: 'kunark' },
-  { name: 'Sweetened Mudroot', source: 'Forage', kind: 'ground', era: 'kunark' }
+  { name: 'Chilled Tundra Root', source: 'Forage', zones: ['Everfrost Peaks'], kind: 'forage' },
+  { name: 'Ripened Heartfruit', source: 'Forage', zones: ['Greater Faydark'], kind: 'forage' },
+  { name: 'Speckled Molded Mushroom', source: 'Forage', zones: ['Innothule Swamp'], kind: 'forage' },
+  { name: 'Sweetened Mudroot', source: 'Forage', zones: ['Misty Thicket'], kind: 'forage' },
+  { name: 'Rose of Firiona', source: 'Forage', zones: ['Firiona Vie'], kind: 'forage' }
 ]
 
-const BATWINGS: EpicStep = {
-  name: '3,000 Batwings',
-  source: 'Vendor - needs Indifferent with Keepers of the Art',
-  kind: 'task'
+/** The Druid and Ranger share their first half: the Hardened Mixture and the Runecrested Bowl. */
+const NATURE_SHARED: readonly EpicStep[] = [
+  ...FORAGE,
+  { name: 'Fleshbound Tome', source: 'Dark Elf Corruptor, spawned at Teloa', zones: ['East Karana'] },
+  { name: '3,000 Batwings', source: 'Any merchant - turn in at Indifferent with Keepers of the Art', zones: [], kind: 'task' },
+  { name: 'Jade Reaver', source: 'Black reaver behind a locked door (rare). Tradable', zones: ['City of Mist'] },
+  { name: 'Resurrection', source: 'Cleric spell scroll, vendor', zones: [], kind: 'vendor' },
+  { name: 'Pulsing Green Stone', source: "Venril Sathir, spawned from his remains (~20h)", zones: ["Karnor's Castle"] },
+  { name: 'Amiable with Pandos', source: 'Muffin quest, West Freeport - for Telin Darkforest', zones: [], kind: 'task' },
+  { name: 'Amiable with Keepers of the Art', source: 'For Alrik Farsight, after the Batwings', zones: [], kind: 'task' }
+]
+
+const SHINING_ROBES: EpicStep = {
+  name: 'Shining Metallic Robes',
+  source: 'Ghoul arch magus (rare) or Yendar Starpyre (always). Tradable',
+  zones: ['Lower Guk', 'Steamfont Mountains']
 }
 
 const GHOULBANE: EpicStep = {
   name: 'Ghoulbane',
-  source: 'Froglok shin lord, Upper Guk - or Joren Nobleheart, Felwithe'
+  source: 'Froglok shin lord (rare) or Joren Nobleheart (always)',
+  zones: ['Upper Guk', 'South Felwithe']
 }
 
 const RED_SCALES: EpicStep = {
   name: 'Red Dragon Scales',
-  source: 'Lord Nagafen, Nagafen\'s Lair - or Zordakalicus Ragefire'
+  source: 'Lord Nagafen or Talendor. Tradable',
+  zones: ["Nagafen's Lair", 'Skyfire Mountains']
 }
 
-const SHINING_ROBES: EpicStep = {
-  name: 'Shining Metallic Robes',
-  source: 'Ghoul arch magus, Lower Guk (rare) - or Yendar Starpyre, Steamfont. Tradable'
-}
+const PHINIGEL = 'Phinigel Autropos (uncommon, 12h)'
+const NAJENA_PAGE = 'Magicians and jail named (very rare)'
 
 export const EPIC_PLANS: readonly EpicPlan[] = [
   {
     cls: 'BRD',
     epic: 'Singing Short Sword',
     steps: [
-      { name: 'Amygdalan Tendril', source: 'Amygdalan warrior, Plane of Fear' },
-      { name: 'Red Dragon Scales', source: 'Lord Nagafen / Zordakalicus Ragefire' },
-      { name: 'White Dragon Scales', source: 'Lady Vox, Permafrost' },
-      { name: 'Kedge Backbone', source: 'Phinigel Autropos, Kedge Keep (uncommon, 12h)', era: 'kunark' },
-      { name: 'Alluring Horn', source: 'Quag Maelstrom, Seafury Island, Ocean of Tears', era: 'kunark' },
-      { name: 'Metal Bits', source: 'Blacksmithing, trivial 18', kind: 'craft' },
-      { name: 'Onyx Drake Gut', source: 'Blackwing, Rathe Mountains', era: 'kunark' }
+      { name: 'Amygdalan Tendril', source: 'Amygdalan warriors', zones: ['Plane of Fear'] },
+      { name: 'Kedge Backbone', source: PHINIGEL, zones: ['Kedge Keep'] },
+      { name: 'Alluring Horn', source: 'Quag Maelstrom, Seafury Island', zones: ['Ocean of Tears'] },
+      { name: 'Petrified Werewolf Skull', source: 'Drolvarg Warlord (uncommon)', zones: ["Karnor's Castle"] },
+      { name: 'White Dragon Scales', source: 'Lady Vox or Gorenaire', zones: ['Permafrost Keep', 'The Dreadlands'] },
+      RED_SCALES,
+      { name: 'Metal Bits', source: 'Blacksmithing, trivial 18: Water Flask + 2 Small Piece of Ore', zones: [], kind: 'craft' },
+      { name: "Maligar's Head", source: "Maligar's Enraged Doppleganger, spawned by the Note to Maligar (charm Maligar)", zones: ['West Karana'] },
+      { name: 'Onyx Drake Gut', source: 'Blackwing', zones: ['Rathe Mountains'] },
+      { name: 'Red Wurm Gut', source: 'Nezekezena or Phurzikon (uncommon)', zones: ['Burning Woods'] },
+      { name: 'Chromodrac Gut', source: 'Eldrig the Old', zones: ['Skyfire Mountains'] },
+      { name: 'Undead Dragongut Strings', source: 'Trakanon', zones: ['Old Sebilis'] }
     ],
     notes: []
   },
@@ -87,26 +111,34 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     cls: 'CLR',
     epic: 'Water Sprinkler of Nem Ankh',
     steps: [
-      { name: "Lord Bergurgle's Crown", source: 'Lord Bergurgle, Lake Rathetear (rare, ~24-29 min, always drops)' },
-      { name: "Lord Gimblox's Signet Ring", source: "Lord Gimblox, Solusek's Eye (~18 min, placeholder)" }
+      { name: "Lord Bergurgle's Crown", source: 'Lord Bergurgle (rare spawn, always drops)', zones: ['Lake Rathetear'] },
+      { name: 'Damaged Goblin Crown', source: 'A Spirit of Flame, spawned when Shmendrik Lavawalker dies', zones: ['Lake Rathetear'] },
+      { name: 'Blood Soaked Plasmatic Priest Robe', source: 'Plasmatic priest, spawned by the Coral Statue of Tarew', zones: ['Temple of Solusek Ro'] },
+      { name: "Lord Gimblox's Signet Ring", source: 'Lord Gimblox (always drops)', zones: ["Solusek's Eye"] },
+      { name: 'A Singed Scroll', source: 'Overking Bathezid (always drops) - needs a lockpicker', zones: ['Chardok'] },
+      { name: 'Sceptre of Ixiblat Fer', source: 'Ixiblat Fer, spawned by Naxot Deepwater', zones: ['Burning Woods'] },
+      { name: 'Heart of Zordak Ragefire', source: 'Zordakalicus Ragefire, spawned by the Shimmering Pearl', zones: ["Nagafen's Lair"] }
     ],
-    notes: ['Later steps need Timorous Deep, Chardok and Skyfire (Kunark).']
+    notes: [
+      'Most turn-ins happen in Timorous Deep (Kunark): Omat Vastsea, Natasha Whitewater, Jhassad Oceanson.',
+      'EQProgression describes the revamped Orb of Vapor route (4 Pearlescent Fragments from Skyfire); the EQL wiki lists the classic Zordak route used here.'
+    ]
   },
   {
     cls: 'DRU',
-    epic: 'Nature Walkers Scimitar',
+    epic: "Nature Walker's Scimitar",
     steps: [
-      ...FORAGE,
-      { name: 'Clean Lakewater', source: 'Corrupted shaman, Lake Rathetear', era: 'kunark' },
-      { name: 'Ancient Rock', source: 'Corrupted hill giant, Rathe Mountains', era: 'kunark' },
-      { name: 'Chunk of Tundra', source: 'Corrupted wooly mammoth, Everfrost', era: 'kunark' },
-      { name: 'Ocean of Tears Seavines', source: 'Corrupted seafury cyclops, Ocean of Tears', era: 'kunark' },
-      { name: 'Kedge Cave Crystals', source: 'Corrupted seahorse, Kedge Keep' },
-      { name: 'Green Heartwood Branch', source: 'Corrupted brownie, Lesser Faydark', era: 'kunark' },
-      { name: 'Gleaming Unicorn Horn', source: 'Pained unicorn, Lesser Faydark', era: 'kunark' },
-      { name: 'Fleshbound Tome', source: 'Dark Elf Corruptor, East Karana', era: 'kunark' },
-      BATWINGS,
-      { name: 'Amiable with Pandos', source: 'Muffin quest, West Freeport', kind: 'task' }
+      ...NATURE_SHARED,
+      { name: 'Clean Lakewater', source: 'Corrupted shaman, underwater tower', zones: ['Lake Rathetear'] },
+      { name: 'Ancient Rock', source: 'Corrupted hill giant', zones: ['Rathe Mountains'] },
+      { name: 'Chunk of Tundra', source: 'Corrupted wooly mammoth', zones: ['Everfrost Peaks'] },
+      { name: 'Ocean of Tears Seavines', source: 'Corrupted seafury cyclops', zones: ['Ocean of Tears'] },
+      { name: 'Kedge Cave Crystals', source: 'Corrupted seahorse', zones: ['Kedge Keep'] },
+      { name: 'Green Heartwood Branch', source: 'Corrupted brownie', zones: ['Lesser Faydark'] },
+      { name: 'Green Tree Bark', source: 'Corrupted gorilla', zones: ['The Emerald Jungle'] },
+      { name: 'Pure Lakewater', source: 'Corrupted barracuda', zones: ['Lake of Ill Omen'] },
+      { name: 'Froglok Essence', source: 'Ulump Pujluk (~2h)', zones: ['The Swamp of No Hope'] },
+      { name: 'Pod of Seawater', source: 'Faydedar, spawned by Dolgin Codslayer', zones: ['Timorous Deep'] }
     ],
     notes: []
   },
@@ -115,42 +147,62 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     epic: 'Staff of the Serpent',
     steps: [
       SHINING_ROBES,
-      { name: 'Quill', source: 'Vendor: Hanlore Escaval, South Qeynos', kind: 'vendor' },
-      { name: 'Piece of Parchment', source: 'Vendor: Hanlore Escaval, South Qeynos', kind: 'vendor' },
-      { name: 'Spoon', source: 'Cazel - South Ro or Oasis of Marr (sources disagree). Always drops, No Trade' },
-      { name: 'Charm and Sacrifice', source: 'Book on a table in the Plane of Sky quest room (5h respawn)', kind: 'ground' },
-      { name: 'Head of the Serpent', source: 'Wraith of a Shissar, top of the Fear temple' },
-      { name: 'Essence of a Vampire', source: 'Forsaken revenant, Plane of Hate (rare)' },
-      { name: "Innoruuk's Word", source: 'Verina Tomb, Neriak Third Gate', era: 'kunark' },
-      { name: 'Snow Blossoms', source: 'Oggok quest', kind: 'quest', era: 'kunark' }
+      { name: 'Quill', source: 'Vendor: Hanlore Escaval', zones: ['South Qeynos'], kind: 'vendor' },
+      { name: 'Piece of Parchment', source: 'Vendor: Hanlore Escaval', zones: ['South Qeynos'], kind: 'vendor' },
+      { name: 'White Paper', source: 'Thrackin Griften, spawned by Chrislin Baker', zones: ['West Karana'] },
+      { name: 'Xolion Rod', source: 'Vessel Drozlin, sewers (9h) - needs levitate', zones: ['Cabilis East'] },
+      { name: "Innoruuk's Word", source: 'Verina Tomb (13h)', zones: ['Neriak Third Gate'] },
+      { name: 'Head of a Prince', source: "Prince Selrach Di'Zok (2h) - needs a lockpicker", zones: ['Chardok'] },
+      { name: 'Large Muddy Sandals', source: 'Ground spawn - for the Snow Blossoms', zones: ['Oggok'], kind: 'ground' },
+      { name: 'Spoon', source: 'Cazel (always drops). No Trade', zones: ['Southern Desert of Ro', 'Oasis of Marr'] },
+      { name: 'The One Key', source: 'Ground spawn on the plateau (5h) - needs levitate', zones: ['The Overthere'], kind: 'ground' },
+      { name: 'Lost Scroll', source: 'Ground spawn behind a fake wall (5h)', zones: ['Crypt of Dalnir'], kind: 'ground' },
+      { name: 'Charm and Sacrifice', source: 'Book on the quest room table (5h)', zones: ['Plane of Sky'], kind: 'ground' },
+      { name: 'Enchanted Diamond', source: 'Charmed spectral librarian, given a Dull Diamond', zones: ['Kaesora'], kind: 'quest' },
+      { name: 'Enchanted Sapphire', source: 'Charmed Felia Goldwing (rare), given a Dull Sapphire', zones: ['Skyfire Mountains'], kind: 'quest' },
+      { name: 'Enchanted Emerald', source: 'Charmed Impaler Tzilug (24h), given a Dull Emerald', zones: ['The Overthere'], kind: 'quest' },
+      { name: 'Enchanted Ruby', source: 'Charmed Wraith of Jaxion, given a Dull Ruby - needs a lockpicker', zones: ['City of Mist'], kind: 'quest' },
+      { name: 'Head of the Serpent', source: 'Wraith of a Shissar, top of the temple (9h)', zones: ['Plane of Fear'] },
+      { name: 'Essence of a Vampire', source: 'Forsaken revenant (rare)', zones: ['Plane of Hate'] },
+      { name: 'Sands of the Mystics', source: 'The Tangrin, north island (~12h)', zones: ['The Field of Bone'] },
+      { name: 'Essence of a Ghost', source: 'Ghost of Kindle', zones: ['The Hole'] }
     ],
-    notes: ['Charm and Sacrifice is one book; the catalog\'s "Sacrifice" is an unrelated Velious drop.']
+    notes: ["Charm and Sacrifice is one book; the catalog's \"Sacrifice\" is an unrelated Velious drop."]
   },
   {
     cls: 'MAG',
     epic: 'Orb of Mastery',
     steps: [
-      { name: 'Gargoyle Eye', source: 'Mistmoore - for the Shovel of Ponz (Vira, Temple of Solusek Ro)' },
-      { name: 'Hill Giant Toes', source: 'Rathe Mountains - for the Shovel of Ponz' },
-      { name: 'Ruby', source: 'Jewelcraft vendor - for the Shovel of Ponz', kind: 'vendor' },
-      { name: 'Shovel', source: 'Najena magicians (rare) - for the Shovel of Ponz' },
-      { name: 'Shovel of Ponz', source: 'Vira, Temple of Solusek Ro - for the four pieces above', kind: 'quest' },
-      { name: 'Cyclops Toes', source: 'Ocean of Tears - for the Broom of Trilon' },
-      { name: 'Griffon Feathers', source: 'North Karana - for the Broom of Trilon' },
-      { name: 'Star Ruby', source: 'Jewelcraft vendor - for the Broom of Trilon', kind: 'vendor' },
-      { name: 'Broom', source: 'Najena magicians (rare) - for the Broom of Trilon' },
-      { name: 'Broom of Trilon', source: 'Vira, Temple of Solusek Ro - for the four pieces above', kind: 'quest' },
-      { name: 'Staff of Elemental Mastery: Earth', source: "Magi P`Tasa or male forsaken revenant, Plane of Hate" },
-      { name: 'Staff of Elemental Mastery: Water', source: 'Phinigel Autropos, Kedge Keep' },
-      { name: 'Blazing Wand', source: 'Undertow, Kedge Keep' },
-      { name: 'Pegasus Feather Cloak', source: 'Quillmane, South Karana (rare spawn)' },
-      { name: 'Crown of Elemental Mastery', source: 'Any mob on Plane of Sky island 7 (rare)' },
-      { name: 'Power of Earth', source: 'Fairy / faerie guards, Lesser Faydark (uncommon)' },
-      { name: 'Torn Page of Mastery Earth', source: 'Najena magicians and jail named (very rare); Cazic Thule alligators' },
-      { name: 'Torn Page of Mastery Water', source: 'Najena magicians and jail named (very rare); Cazic Thule alligators' },
-      { name: 'Torn Page of Mastery Wind', source: 'Najena magicians and jail named (very rare); Cazic Thule alligators' },
-      { name: 'Torn Page of Mastery Fire', source: 'Najena magicians and jail named (very rare); Cazic Thule alligators' },
-      { name: 'Power of Fire', source: 'Solusek A elementals', era: 'kunark' }
+      { name: 'Power of Wind', source: 'Gypsy dancer, ballroom', zones: ['Castle Mistmoore'] },
+      { name: 'Power of Fire', source: 'Blazing or lava elemental (uncommon)', zones: ["Solusek's Eye"] },
+      { name: 'Power of Earth', source: 'Fairy / faerie guards (uncommon)', zones: ['Lesser Faydark'] },
+      { name: 'Power of Water', source: 'Raveners, far east side', zones: ['Kaesora'] },
+      { name: 'Torn Page of Mastery Earth', source: NAJENA_PAGE, zones: ['Najena'] },
+      { name: 'Torn Page of Mastery Water', source: NAJENA_PAGE, zones: ['Najena'] },
+      { name: 'Torn Page of Mastery Wind', source: NAJENA_PAGE, zones: ['Najena'] },
+      { name: 'Torn Page of Mastery Fire', source: NAJENA_PAGE, zones: ['Najena'] },
+      { name: 'Torn Page of Magi`kot pg. 1', source: 'Dread wolves, at night', zones: ['Kithicor Forest'] },
+      { name: 'Torn Page of Magi`kot pg. 2', source: 'Tentacle or dark terrors, lowest point', zones: ['Estate of Unrest'] },
+      { name: 'Torn Page of Magi`kot pg. 3', source: 'Bloodthirsty ghoul', zones: ['Lower Guk'] },
+      { name: 'Crown of Elemental Mastery', source: 'Any mob on island 7 (rare). Tradable', zones: ['Plane of Sky'] },
+      { name: 'Pegasus Feather Cloak', source: 'Quillmane (rare spawn)', zones: ['South Karana'] },
+      { name: 'Elemental Binder', source: 'Elementals. Tradable', zones: ['The Hole'] },
+      { name: 'Staff of Elemental Mastery: Earth', source: "Magi P`Tasa or male forsaken revenant", zones: ['Plane of Hate'] },
+      { name: 'Dirt of Underfoot', source: 'Slixin Klex (16 min)', zones: ['Burning Woods'] },
+      { name: 'Gargoyle Eye', source: 'Gargoyles - for the Shovel of Ponz', zones: ['Castle Mistmoore'] },
+      { name: 'Hill Giant Toes', source: 'Hill giants - for the Shovel of Ponz', zones: ['Rathe Mountains'] },
+      { name: 'Ruby', source: 'Jewelcraft vendor - for the Shovel of Ponz', zones: [], kind: 'vendor' },
+      { name: 'Shovel', source: 'Magicians (rare) - for the Shovel of Ponz', zones: ['Najena'] },
+      { name: 'Cyclops Toes', source: 'Cyclops - for the Broom of Trilon', zones: ['Ocean of Tears'] },
+      { name: 'Griffon Feathers', source: 'Griffons - for the Broom of Trilon', zones: ['North Karana'] },
+      { name: 'Star Ruby', source: 'Jewelcraft vendor - for the Broom of Trilon', zones: [], kind: 'vendor' },
+      { name: 'Broom', source: 'Magicians (rare) - for the Broom of Trilon', zones: ['Najena'] },
+      { name: 'Rain of Karana', source: 'Tarbul Earthstrider, spider hill', zones: ['East Karana'] },
+      { name: 'Staff of Elemental Mastery: Water', source: PHINIGEL, zones: ['Kedge Keep'] },
+      { name: 'Tears of Erollisi', source: 'Captain Rottgrime (always drops)', zones: ['The Overthere'] },
+      { name: 'Burning Embers', source: 'Nezekezena, Phurzikon or Gylton', zones: ['Burning Woods'] },
+      { name: 'Blazing Wand', source: 'Undertow (rare, 6h)', zones: ['Kedge Keep'] },
+      { name: 'Torch of the Elements', source: "Neh`Ashiir, top floating platforms", zones: ['City of Mist'] }
     ],
     notes: []
   },
@@ -158,53 +210,69 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     cls: 'MNK',
     epic: 'Celestial Fists',
     steps: [
-      { name: 'Robe of the Lost Circle', source: 'Brother Zephyl (Rathe Mtns) or Brother Qwinn (S. Karana). Lvl 61, 20-40% drop, -500 Ashen Order' },
-      { name: 'Purple Headband', source: 'Brother Qwinn - only for the alternate route', optional: true },
-      { name: 'Red Sash of Order', source: 'Brother Zephyl - only for the alternate route', optional: true },
-      { name: 'Charred Scale', source: 'Eejag, Lavastorm', era: 'kunark' }
+      { name: 'Robe of the Lost Circle', source: 'Brother Zephyl or Brother Qwinn, lvl 61, 20-40% drop, -500 Ashen Order', zones: ['Rathe Mountains', 'South Karana'] },
+      { name: 'Code of Zan Fi', source: 'Targin the Rock, king room (15% spawn) - robe sub-quest only', zones: ["Nagafen's Lair"], optional: true },
+      { name: 'The Idol', source: 'Raster of Guk (10% spawn) - robe sub-quest only', zones: ['Lower Guk'], optional: true },
+      { name: 'Purple Headband', source: 'Headband quest chain - robe sub-quest only', zones: [], kind: 'quest', optional: true },
+      { name: 'Red Sash of Order', source: "Sash quest chain, or Ran'Un / Thena Lonnes - robe sub-quest only", zones: [], kind: 'quest', optional: true },
+      { name: 'Shadow Wolf Pelt', source: 'Shadow wolves - robe sub-quest only', zones: ['West Commonlands', 'East Commonlands', 'Nektulos Forest', 'West Karana', 'South Karana'], optional: true },
+      { name: 'Silk Swatch', source: 'Tailoring: 2 Spider Silk - robe sub-quest only', zones: [], kind: 'craft', optional: true },
+      { name: 'Gather Shadows', source: 'Necromancer / Shadow Knight spell vendor - robe sub-quest only', zones: [], kind: 'vendor', optional: true },
+      { name: "Jonthan's Whistling Warsong", source: 'Bard song vendor - robe sub-quest only', zones: [], kind: 'vendor', optional: true },
+      { name: 'A Metal Pipe', need: 2, source: 'Iksar betrayer (Fi) and drolvarg pawbuster (Zan), always drop', zones: ['Chardok', "Karnor's Castle"] },
+      { name: 'Charred Scale', source: 'Eejag, spawned by a fire sprite', zones: ['Lavastorm Mountains'] },
+      { name: 'Key of Swords', source: 'Key Master, island 1 - for island 1.5', zones: ['Plane of Sky'], kind: 'quest' },
+      { name: "Trunt's Head", source: 'Trunt, spawned by the Breath of Gwan', zones: ['Mines of Nurga'] },
+      { name: 'Demon Fangs', source: 'Xenevorash, spawned by Astral Projection', zones: ['Lake of Ill Omen'] },
+      { name: 'Immortals', source: 'Any named (uncommon)', zones: ['Skyfire Mountains'] }
     ],
-    notes: ["Metal Pipes (Chardok / Karnor's) and the Immortals (Skyfire) wait for Kunark."]
+    notes: []
   },
   {
     cls: 'NEC',
     epic: 'Scythe of the Shadowed Soul',
     steps: [
-      { name: 'Flowing Black Robe', source: 'Najena (NPC), Najena. Tradable' },
-      { name: 'Cloak of Spiroc Feathers', source: "Plane of Sky quest from Jzil G'Six", kind: 'quest' },
-      { name: 'Black Silk Cape', source: 'Keeper of Souls, Plane of Sky island 4 - for the cloak' },
-      { name: 'Silver Disc', source: 'Azaracks, Plane of Sky island 2 - for the cloak' },
-      { name: 'Spiroc Feathers', source: 'Plane of Sky island 3 - for the cloak' },
-      { name: 'Slime Blood of Cazic-Thule', source: 'Cazic-Thule, Plane of Fear' },
-      { name: 'Eye of Innoruuk', source: 'Innoruuk, Plane of Hate' },
-      { name: 'Head of Sir Edwin Motte', source: 'Sir Edwin Motte, inn in the Rathe Mountains' }
+      { name: 'Head of Sir Edwin Motte', source: 'Sir Edwin Motte, inn', zones: ['Rathe Mountains'] },
+      { name: 'Flowing Black Robe', source: "Najena (NPC); or Utandar Rizndown, Vaean the Night, Siladdarae N'Riese. Tradable", zones: ['Najena', 'The Overthere'] },
+      { name: 'Manisi Herb', source: "Grand Herbalist Mak'ha (rare spawn, rare drop)", zones: ['Chardok'] },
+      { name: 'Symbol of Insanity', source: 'Tortured soul, spawned by Kazen Fecae', zones: ['Lake Rathetear'] },
+      { name: 'Black Silk Cape', source: 'Keeper of Souls, island 4 (uncommon)', zones: ['Plane of Sky'] },
+      { name: 'Silver Disc', source: 'Azaracks, island 2', zones: ['Plane of Sky'] },
+      { name: 'Spiroc Feathers', source: 'Island 3 mobs', zones: ['Plane of Sky'] },
+      { name: 'Slime Blood of Cazic-Thule', source: 'Cazic-Thule (pre-Velious)', zones: ['Plane of Fear'] },
+      { name: 'Eye of Innoruuk', source: 'Innoruuk; mini-named after the revamp', zones: ['Plane of Hate'] }
     ],
-    notes: ['Golem and mini-named sources for Slime Blood and Eye of Innoruuk are revamp-era; plan on Cazic-Thule and Innoruuk.']
+    notes: ['Turn-ins in Chardok, the Swamp of No Hope and Timorous Deep wait for Kunark.']
   },
   {
     cls: 'PAL',
     epic: 'Fiery Defender',
     steps: [
+      { name: 'SoulFire', source: 'Classic quest', zones: [], kind: 'quest' },
       GHOULBANE,
-      { name: 'Torn, Frost Covered Book', source: 'Lady Vox, Permafrost' },
-      { name: 'Torn, Burnt Book', source: 'Lord Nagafen, Nagafen\'s Lair' },
-      { name: 'Book of Scale', source: 'Both torn books + 1000pp to Rineval Talyas, North Qeynos', kind: 'quest' },
-      { name: "Miragul's Head", source: 'Miragul, via the Oracle of K`Arnon / Lich of Miragul (Everfrost)' },
-      { name: "Miragul's Robe", source: 'Miragul, via the Oracle of K`Arnon / Lich of Miragul (Everfrost)' },
-      { name: 'Inte Akera', source: 'Plane of Sky island 4 key + 500pp, given straight to Dason Goldblade', kind: 'quest' },
-      { name: 'Fiery Avenger', source: 'SoulFire, Ghoulbane, then Fiery Avenger - all classic', kind: 'quest' },
-      { name: 'Warmly with Deepwater Knights', source: 'Ally recommended; Atdehim Sqonci in Paineel gives a big boost', kind: 'task' }
+      { name: 'Torn, Frost Covered Book', source: 'Lady Vox, Gorenaire or Faydedar', zones: ['Permafrost Keep', 'The Dreadlands', 'Timorous Deep'] },
+      { name: 'Torn, Burnt Book', source: 'Lord Nagafen, Talendor or Severilous', zones: ["Nagafen's Lair", 'Skyfire Mountains', 'The Emerald Jungle'] },
+      { name: '1,000pp', source: 'For the Book of Scale, Rineval Talyas, North Qeynos', zones: [], kind: 'task' },
+      { name: "Miragul's Phylactery", source: "Oracle of K`Arnon (~2h)", zones: ['Ocean of Tears'] },
+      { name: "Miragul's Head", source: 'Miragul, via the Lich of Miragul', zones: ['Everfrost Peaks'] },
+      { name: "Miragul's Robe", source: 'Miragul, via the Lich of Miragul', zones: ['Everfrost Peaks'] },
+      { name: 'Plane of Sky keys', source: "Island 4 key and Efreeti's Key from the Key Master", zones: ['Plane of Sky'], kind: 'task' },
+      { name: '500pp', source: 'Straight to Dason Goldblade (EQL removed Dirkog Steelhand)', zones: [], kind: 'task' },
+      { name: 'Ally with Deepwater Knights', source: 'Warmly at least; Atdehim Sqonci in Paineel gives +1000', zones: [], kind: 'task' },
+      { name: 'Tainted Darksteel Breastplate', source: 'Thought destroyer', zones: ['Plane of Hate'] },
+      { name: 'Tainted Darksteel Sword', source: 'Keeper of the Tombs', zones: ['The Hole'] },
+      { name: 'Tainted Darksteel Shield', source: 'Kirak Vil', zones: ['Nektulos Forest'] }
     ],
-    notes: ['The whole Fiery Avenger chain can be finished now; only Fiery Defender waits for Kunark.']
+    notes: ['Everything here is classic: Fiery Avenger and Fiery Defender can both be finished now.']
   },
   {
     cls: 'RNG',
     epic: 'Earthcaller and Swiftwind',
     steps: [
-      ...FORAGE,
-      { name: 'Swirling Sphere of Color', source: 'Essence tamer, Plane of Sky island 4' },
-      { name: 'Shattered Emerald of Corruption', source: 'Named mobs, Plane of Hate' },
-      BATWINGS,
-      { name: 'High Amiable with Pandos', source: 'Muffin quest, West Freeport - for Telin Darkforest', kind: 'task' }
+      ...NATURE_SHARED,
+      { name: 'Soulbound Hammer', source: 'Jaeil the Insane, spawned by the Shiny Tin Bowl', zones: ['The Hole'] },
+      { name: 'Swirling Sphere of Color', source: 'Essence tamer, island 4', zones: ['Plane of Sky'] },
+      { name: 'Shattered Emerald of Corruption', source: 'Master of Spite or most named (uncommon)', zones: ['Plane of Hate'] }
     ],
     notes: []
   },
@@ -212,82 +280,115 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     cls: 'ROG',
     epic: 'Ragebringer',
     steps: [
-      { name: 'Stained Parchment Top', source: 'Pickpocket Founy Jestands, North Kaladim', kind: 'pickpocket' },
-      { name: 'Stained Parchment Bottom', source: 'Pickpocket Tani N`Mar, Neriak Third Gate', kind: 'pickpocket' },
-      { name: 'Book of Souls', source: 'Ground spawn, Plane of Hate (~10h)', kind: 'ground', era: 'kunark' },
-      { name: 'Bottle of Milk', need: 2, source: 'Vendor', kind: 'vendor' },
-      { name: 'Robe of the Kedge', source: 'Phinigel Autropos, Kedge Keep - for the Cazic Quill' },
-      { name: 'Robe of the Ishva', source: 'The Ishva Mal, Splitpaw - for the Cazic Quill' },
-      { ...SHINING_ROBES, source: `${SHINING_ROBES.source} - for the Cazic Quill` },
-      { name: 'Robe of the Oracle', source: 'Oracle of K`Arnon, Ocean of Tears - for the Cazic Quill' },
-      { name: 'Fleshripper', source: "Solusek kobold king, Nagafen's Lair - for the Jagged Diamond Dagger" },
-      { name: 'Painbringer', source: "Kobold champion, Nagafen's Lair - for the Jagged Diamond Dagger" },
-      { name: 'Mithril Two-Handed Sword', source: 'Froglok king, Lower Guk - for the Jagged Diamond Dagger' },
-      { name: 'Gigantic Zweihander', source: 'Karg IceBear, Everfrost - for the Jagged Diamond Dagger' },
-      { name: '100pp', source: 'For the quest', kind: 'task' },
-      { name: "Stanos' Pouch", source: 'Epic quest', kind: 'quest', era: 'kunark' },
-      { name: 'Cazic Quill', source: 'Epic quest - from the four robes', kind: 'quest', era: 'kunark' },
-      { name: 'Jagged Diamond Dagger', source: 'Vilnius the Small, West Karana - for the four weapons', kind: 'quest', era: 'kunark' }
+      { name: 'Stained Parchment Top', source: 'Pickpocket Founy Jestands', zones: ['North Kaladim'], kind: 'pickpocket' },
+      { name: 'Stained Parchment Bottom', source: 'Pickpocket Tani N`Mar', zones: ['Neriak Third Gate'], kind: 'pickpocket' },
+      { name: "Stanos' Pouch", source: "Malka Rale, Qeynos Aqueducts (8PM), say 'I can help'", zones: ['Qeynos Catacombs'], kind: 'quest', optional: true },
+      { name: 'Book of Souls', source: 'Ground spawn on a dresser (~10h)', zones: ['Plane of Hate'], kind: 'ground' },
+      { name: 'Bottle of Milk', need: 2, source: 'Baking vendor, unstacked', zones: [], kind: 'vendor' },
+      { name: '100pp', source: 'For Eldreth, Lake Rathetear', zones: [], kind: 'task' },
+      { name: 'Translated Parchment', source: 'Renux Herkanor, spawned by Yendar Starpyre', zones: ['Steamfont Mountains'] },
+      { name: "General's Pouch", source: 'General V`ghera, spawned by the Sealed Box (night)', zones: ['Kithicor Forest'] },
+      { name: 'Robe of the Kedge', source: `${PHINIGEL}; or Advisor C'zatl / Coercer Q'ioul (rare)`, zones: ['Kedge Keep', 'Kithicor Forest'] },
+      { name: 'Robe of the Ishva', source: 'The Ishva Mal; or Jinalis Andir', zones: ['The Lair of the Splitpaw', "Dagnor's Cauldron"] },
+      SHINING_ROBES,
+      { name: 'Robe of the Oracle', source: 'Oracle of K`Arnon (always drops)', zones: ['Ocean of Tears'] },
+      { name: 'Fleshripper', source: 'Kobold king', zones: ["Nagafen's Lair"] },
+      { name: 'Painbringer', source: 'Kobold champion', zones: ["Nagafen's Lair"] },
+      { name: 'Mithril Two-Handed Sword', source: 'Froglok king', zones: ['Lower Guk'] },
+      { name: 'Gigantic Zweihander', source: 'Karg IceBear (roaming rare)', zones: ['Everfrost Peaks'] }
     ],
-    notes: ['The Stanos\' Pouch rapiers are a P99-only step; EQL does not need them.']
+    notes: ['Everything here is classic. The Jagged Diamond Dagger comes from Vilnius the Small for the four weapons.']
   },
   {
     cls: 'SHD',
-    epic: 'Innoruuk\'s Curse',
+    epic: "Innoruuk's Curse",
     steps: [
-      { name: 'Darkforge Helm', source: 'Classic Temple quest - needed before Kurron Ni', kind: 'quest' },
-      { name: 'Darkforge Breastplate', source: 'Classic Temple quest - needs 2 Enchanted Platinum Bars', kind: 'quest' },
-      { name: 'Darkforge Greaves', source: 'Classic Temple quest', kind: 'quest' },
-      { name: 'Enchanted Platinum Bar', need: 3, source: 'Enchanter-made: 2 for the breastplate, 1 for Teydar', kind: 'craft' },
-      { name: '1,900pp', source: '900pp for Kurron Ni + 1000pp for Smaka', kind: 'task' },
+      { name: 'Decayed Helm', source: 'Tae Ew crusader or spiritualist (rare) - Darkforge Helm', zones: ['The Feerrott'] },
+      { name: 'Decayed Visor', source: 'Tae Ew crusader or spiritualist (rare) - Darkforge Helm', zones: ['The Feerrott'] },
+      { name: 'Damaged Militia Helm', need: 2, source: 'Freeport guards - Darkforge Helm', zones: ['West Freeport', 'East Freeport', 'North Freeport'] },
+      { name: 'Decayed Left Legplate', source: 'Tae Ew crusader or spiritualist (rare) - Darkforge Greaves', zones: ['The Feerrott'] },
+      { name: 'Decayed Right Legplate', source: 'Tae Ew crusader or spiritualist (rare) - Darkforge Greaves', zones: ['The Feerrott'] },
+      { name: 'Melatite', need: 2, source: 'Gnomes (uncommon) - Darkforge Greaves', zones: ["Solusek's Eye"] },
+      { name: 'Decayed Breastplate', source: 'Tae Ew crusader or spiritualist (rare) - Darkforge Breastplate', zones: ['The Feerrott'] },
+      { name: 'Decayed Chainmail', source: 'Tae Ew crusader or spiritualist (rare) - Darkforge Breastplate', zones: ['The Feerrott'] },
+      { name: 'Enchanted Platinum Bar', need: 3, source: 'Enchanter-made: 2 for the breastplate, 1 for Teydar', zones: [], kind: 'craft' },
+      { name: '1,900pp', source: '900pp for Kurron Ni + 1000pp for Smaka', zones: [], kind: 'task' },
+      { name: 'Letter to Duriek', source: 'Kurron Ni (~4h), after the Darkforge armor turn-in', zones: ['The Overthere'] },
+      { name: 'Dusty Tome', source: 'Ratman guard (always drops)', zones: ['The Hole'] },
+      { name: 'Blade of Abrogation', source: 'Any mob (rare)', zones: ['Plane of Sky'] },
       GHOULBANE,
-      { name: 'Soul Leech, Dark Sword of Blood', source: 'Cazic-Thule, Plane of Fear' },
-      { name: 'Blade of Abrogation', source: 'Any Plane of Sky island (rare)' },
-      { name: 'Dusty Tome', source: 'Ratman guard, The Hole', era: 'kunark' },
-      { name: 'Drake Spine', source: 'Rharzar, Rathe Mountains' },
-      { name: 'Decrepit Hide', source: 'Ashenbone drake, Plane of Hate' },
-      { name: 'Cell Key', source: 'Chest, The Hole' }
+      { name: 'Soul Leech, Dark Sword of Blood', source: 'Cazic-Thule (pre-Velious)', zones: ['Plane of Fear'] },
+      { name: 'Drake Spine', source: 'Rharzar (always drops)', zones: ['Rathe Mountains'] },
+      { name: 'Decrepit Hide', source: 'Ashenbone drake (uncommon)', zones: ['Plane of Hate'] },
+      { name: 'Cell Key', source: 'Chests / mimics (rare)', zones: ['The Hole'] },
+      { name: 'Blood of Kyrenna', source: 'Kyrenna, spawned by Caradon', zones: ['The Hole'] },
+      { name: 'Heart of Kyrenna', source: 'Kyrenna, spawned by Caradon', zones: ['The Hole'] },
+      { name: 'Head of Glohnor', source: 'Mummy of Glohnor, spawned by the Dark Shroud', zones: ['The Hole'] },
+      { name: 'Glohnor Wrappings', source: 'Mummy of Glohnor, spawned by the Dark Shroud', zones: ['The Hole'] },
+      { name: "Lhranc's Token", source: 'Lhranc (13h, raid fight)', zones: ['City of Mist'] }
     ],
-    notes: []
+    notes: ['The Darkforge pieces are tradable and can be bought instead.']
   },
   {
     cls: 'SHM',
     epic: 'Spear of Fate',
     steps: [
-      { name: 'Envy', source: 'Glaron the Wicked, Rathe Mountains' },
-      { name: "Marr's Promise", source: 'Tabien the Goodly, Rathe Mountains' },
-      { name: "Child's Tear", source: 'Iksar broodling, Plane of Fear (spawns after a golem dies)' },
-      { name: 'Woe', source: 'Kunark', era: 'kunark' }
+      { name: 'Envy', source: 'Glaron the Wicked', zones: ['Rathe Mountains'] },
+      { name: 'Woe', source: 'Glaron the Wicked', zones: ['Rathe Mountains'] },
+      { name: "Marr's Promise", source: 'Tabien the Goodly', zones: ['Rathe Mountains'] },
+      { name: 'Black Dire Pelt', source: 'Black Dire', zones: ['Castle Mistmoore'] },
+      { name: "Crier's Scroll", source: 'Trash mobs', zones: ['City of Mist'] },
+      { name: "Merchant's Letter", source: 'Trash mobs', zones: ['City of Mist'] },
+      { name: 'Personal Diary Page', source: 'Trash mobs', zones: ['City of Mist'] },
+      { name: "Priest's Diary Page", source: 'Trash mobs', zones: ['City of Mist'] },
+      { name: 'Written Announcement', source: 'Trash mobs', zones: ['City of Mist'] },
+      { name: "Student's Log", source: 'Spectral courier', zones: ['City of Mist'] },
+      { name: 'Crusades of the High Scale', source: 'Lord Ghiosk, behind the first locked door', zones: ['City of Mist'] },
+      { name: "Head Housekeeper's Log", source: 'Lord Ghiosk, behind the first locked door', zones: ['City of Mist'] },
+      { name: 'Historic Article', source: 'Lord Ghiosk, behind the first locked door', zones: ['City of Mist'] },
+      { name: 'Icon of the High Scale', source: 'Ground spawn, North temple', zones: ['City of Mist'], kind: 'ground' },
+      { name: "Neh`ashiir's Diary", source: "Neh`Ashiir, last floating island - needs a lockpicker", zones: ['City of Mist'] },
+      { name: "Child's Tear", source: 'Iksar broodling, spawned when Dread, Fright or Terror dies', zones: ['Plane of Fear'] },
+      { name: 'Iksar Scale', source: "Lord Rak'ashirr, elevator room", zones: ['City of Mist'] }
     ],
-    notes: [
-      'Truespirit faction cannot be built ahead: the quest has to be done in full, with no repeats.',
-      'City of Mist items wait for Kunark.'
-    ]
+    notes: ['Truespirit faction cannot be built ahead: the quest has to be done in full, with no repeats.']
   },
   {
     cls: 'WAR',
     epic: 'Jagged Blade of War',
     steps: [
-      { name: 'Unjeweled Dragon Head Hilt', source: 'Ground spawn, Lake Rathetear floor (~+2512, +924, -198)', kind: 'ground' },
-      { name: 'Diamond', source: 'Random high-level drops. Tradable' },
-      { name: 'Black Sapphire', source: 'Random high-level drops. Tradable' },
-      { name: 'Jacinth', source: 'Phinigel or Estrella, Kedge Keep. Tradable' },
-      { name: 'Keg of Vox Tail Ale', source: 'Vendor: Maula Fishcatcher (Commonlands) or Mariz Ixtaz (Neriak)', kind: 'vendor' },
-      { name: 'Rebreather', need: 2, source: 'Tinkering 175 - only for the alternate Ancient Sword Blade route', kind: 'craft', optional: true },
-      { name: 'Heart of Frost', source: 'Goblin wizards / warlocks, Permafrost' },
+      { name: 'Heart of Frost', source: 'Goblin wizards / warlocks (uncommon)', zones: ['Permafrost Keep'] },
+      { name: 'Green Dragon Scales', source: 'Severilous. Tradable', zones: ['The Emerald Jungle'] },
       RED_SCALES,
-      { name: 'Spiroc Wingblade', source: 'The Spiroc Lord, Plane of Sky island 5 (death touches)' }
+      { name: 'Hand of the Maestro', source: 'Hand of the Maestro', zones: ['Plane of Hate'] },
+      { name: 'Spiroc Wingblade', source: 'The Spiroc Lord, island 5 (death touches)', zones: ['Plane of Sky'] },
+      { name: 'Ancient Sword Blade', source: 'Denkin Strongpick (always drops, 30-55 min)', zones: ['Ocean of Tears'] },
+      { name: 'Rebreather', need: 2, source: 'Tinkering 175 - only for the alternate blade route', zones: [], kind: 'craft', optional: true },
+      { name: 'Aqualung', source: 'Tinkering 148 - only for the alternate blade route', zones: [], kind: 'craft', optional: true },
+      { name: 'Block of Permafrost', source: 'Ice giants - only for the alternate blade route', zones: ['Permafrost Keep'], optional: true },
+      { name: 'Keg of Vox Tail Ale', source: 'Maula Fishcatcher (Commonlands) or Mariz Ixtaz (Neriak) - only for the alternate blade route', zones: [], kind: 'vendor', optional: true },
+      { name: 'Severely Damaged Dragon Head Hilt', source: 'Ground spawn by the Black King, chessboard (rare)', zones: ['Timorous Deep'], kind: 'ground' },
+      { name: 'Giant Sized Monocle', source: 'Mountain giant patriarch (rare) - for the Rejesiam Ore', zones: ['The Dreadlands'] },
+      { name: 'Ball of Everliving Golem', source: 'Dread, Fright or Terror (uncommon)', zones: ['Plane of Fear'] },
+      { name: 'Unjeweled Dragon Head Hilt', source: 'Ground spawn, lake floor (~+2512, +924, -198)', zones: ['Lake Rathetear'], kind: 'ground' },
+      { name: 'Diamond', source: 'Random high-level drops. Tradable', zones: [] },
+      { name: 'Black Sapphire', source: 'Random high-level drops. Tradable', zones: [] },
+      { name: 'Jacinth', source: 'Random high-level drops. Tradable', zones: [] },
+      { name: 'Ancient Blade', source: "Queen Velazul Di'Zok (always drops, ~2h) - needs a lockpicker", zones: ['Chardok'] }
     ],
-    notes: ['Green Dragon Scales wait for Kunark.']
+    notes: []
   },
   {
     cls: 'WIZ',
     epic: 'Staff of the Four',
     steps: [
-      { name: 'Blue Crystal Staff', source: 'Phinigel Autropos, Kedge Keep (uncommon, 12h)' },
-      { name: "Ro's Breath", source: 'Dargon, Halas: 800-1200pp - save the plat now', kind: 'vendor', era: 'kunark' }
+      { name: "Ro's Breath", source: 'Dargon, outside the shaman guild: 800-1200pp', zones: ['Halas'], kind: 'vendor' },
+      { name: '1,000pp', source: 'For Camin, Erudin', zones: [], kind: 'task' },
+      { name: 'Green Oil', source: 'Enraged golem, spawned by the Golem Sprocket', zones: ['Plane of Fear'] },
+      { name: 'Blue Crystal Staff', source: PHINIGEL, zones: ['Kedge Keep'] },
+      { name: 'Gnarled Staff', source: 'Venril Sathir (uncommon)', zones: ["Karnor's Castle"] }
     ],
-    notes: ["Gnarled Staff (Venril Sathir, Karnor's Castle) waits for Kunark."]
+    notes: []
   }
 ]
 
@@ -308,6 +409,12 @@ export type EpicQuestSteps = Partial<Record<ClassAbbr, EpicQuestStep[]>>
 
 /** The classes with an epic plan, in table order. */
 export const EPIC_CLASSES: readonly ClassAbbr[] = EPIC_PLANS.map((p) => p.cls)
+
+/** Where a step can be farmed: Classic when any of its zones is classic or it names none. */
+export function stepEra(step: EpicStep): EpicEra {
+  if (step.zones.length === 0) return 'classic'
+  return step.zones.some((z) => zoneEra(z) !== 'kunark') ? 'classic' : 'kunark'
+}
 
 /** Whether the log's loot lines can count this step. */
 export function stepCountable(step: EpicStep): boolean {

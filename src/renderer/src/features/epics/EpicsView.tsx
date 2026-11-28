@@ -37,6 +37,7 @@ const ERA_CHIP: Record<EpicEra, { label: string; color: 'success' | 'warning' }>
 
 const KIND_LABEL: Record<Exclude<EpicStepKind, 'drop'>, string> = {
   ground: 'ground spawn',
+  forage: 'forage',
   vendor: 'vendor',
   craft: 'tradeskill',
   pickpocket: 'pickpocket',
@@ -112,7 +113,7 @@ function ItemName({ r, onOpenLoot }: { r: EpicStepRow; onOpenLoot: (item: string
 
 function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; onOpenLoot: (item: string) => void }): JSX.Element {
   const kind = r.step.kind ?? 'drop'
-  const era = ERA_CHIP[r.step.era ?? 'classic']
+  const era = ERA_CHIP[r.era]
   return (
     <TableRow data-testid={`epics-step-${r.id}`} data-done={r.done ? 'true' : 'false'}>
       <TableCell padding="checkbox">
