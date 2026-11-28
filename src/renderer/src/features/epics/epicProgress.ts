@@ -2,11 +2,13 @@
 //
 // A step is done when you tick it, or when the loot log counts as many as it needs. Optional steps
 // and Kunark steps never count against a class's progress: one is a route you may skip, the other
-// cannot be farmed yet. Pure, so the Epics tab and overlay draw the same numbers; value
+// cannot be farmed yet. The full quest (the wiki checklist) rides beside it: a quest step is done
+// when ticked, or for a "loot X" step when the loot log holds an X. Pure, so the Epics tab and overlay draw the same numbers; value
 // imports are relative for the node test.
 
 import type { ClassAbbr } from '../../../../shared/classCombo'
-import { EPIC_PLANS, stepCountable, stepId, type EpicPlan, type EpicStep } from '../../../../shared/epics'
+import { EPIC_PLANS, stepCountable, stepId, type EpicPlan, type EpicQuestStep, type EpicQuestSteps, type EpicStep } from '../../../../shared/epics'
+import epicStepsJson from '../../../../shared/epicSteps.json'
 import { itemCountKey } from '../../lib/itemName'
 
 export interface EpicStepRow {
@@ -19,9 +21,18 @@ export interface EpicStepRow {
   done: boolean
 }
 
+export interface EpicQuestRow {
+  id: string
+  step: EpicQuestStep
+  ticked: boolean
+  done: boolean
+}
+
 export interface EpicClassRow {
   plan: EpicPlan
   steps: EpicStepRow[]
+  /** every step of the full quest, in checklist order */
+  quest: EpicQuestRow[]
   /** done steps among those that count */
   doneCount: number
   /** steps that count: farmable now and not optional */
@@ -34,6 +45,22 @@ function stepRow(cls: ClassAbbr, step: EpicStep, held: Readonly<Record<string, n
   const count = stepCountable(step) ? (held[itemCountKey(step.name)] ?? 0) : null
   const isTicked = ticked.has(id)
   return { id, step, need, held: count, ticked: isTicked, done: isTicked || (count !== null && count >= need) }
+}
+
+const QUEST_STEPS = epicStepsJson as EpicQuestSteps
+
+/** Ticks key on the step's text; a text repeated within one quest gets its occurrence appended. */
+function questRows(cls: ClassAbbr, held: Readonly<Record<string, number>>, ticked: ReadonlySet<string>): EpicQuestRow[] {
+  const seen = new Map<string, number>()
+  return (QUEST_STEPS[cls] ?? []).map((step) => {
+    const base = `${cls}:q:${step.text.toLowerCase()}`
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    const id = n === 1 ? base : `${base}#${String(n)}`
+    const isTicked = ticked.has(id)
+    const looted = step.loot !== undefined && (held[itemCountKey(step.loot)] ?? 0) > 0
+    return { id, step, ticked: isTicked, done: isTicked || looted }
+  })
 }
 
 function counts(step: EpicStep): boolean {
@@ -51,7 +78,7 @@ export function epicClassRows(
     if (classes.length > 0 && !classes.includes(plan.cls)) continue
     const steps = plan.steps.map((s) => stepRow(plan.cls, s, held, ticked))
     const counted = steps.filter((r) => counts(r.step))
-    out.push({ plan, steps, doneCount: counted.filter((r) => r.done).length, countedTotal: counted.length })
+    out.push({ plan, steps, quest: questRows(plan.cls, held, ticked), doneCount: counted.filter((r) => r.done).length, countedTotal: counted.length })
   }
   return out
 }

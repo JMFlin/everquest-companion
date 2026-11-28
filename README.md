@@ -43,7 +43,10 @@ off logging, the app simply has nothing to show.
   [`docs/plans/builds.md`](docs/plans/builds.md).
 - **Epics** — the epic 1.0 pieces each class can farm before Kunark, one row per class like the
   Sky tab. Drops count from your loot log; tick anything you bought, crafted, handed in or already
-  held. Every row is tagged Classic or Kunark from the wiki's era tag; progress counts the Classic ones. The Epics
+  held. Every row is tagged Classic or Kunark from the wiki's era tag; progress counts the Classic ones.
+  Each class also lists every step of its epic quest, read from the wiki's checklist and tagged
+  Kunark when the step names a Kunark zone; tick them as you go (a "loot X" step ticks itself).
+  Regenerate with `npx tsx scripts/gen-epic-steps.mts`. The Epics
   overlay lists what is still to farm for the classes you chose in the tab. Data and sources:
   [`src/shared/epics.ts`](src/shared/epics.ts),
   [`docs/research/epic-prefarm-pre-kunark.md`](docs/research/epic-prefarm-pre-kunark.md).
