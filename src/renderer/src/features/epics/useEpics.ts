@@ -1,7 +1,7 @@
-// useEpics — the chosen classes, the hand ticks and the two hide toggles, for the Epics tab and
+// useEpics — the chosen classes, the hand ticks and the hide toggle, for the Epics tab and
 // overlay alike.
 //
-// All four are localStorage keys, so the tab and the overlay (separate windows, same origin) stay in
+// All three are localStorage keys, so the tab and the overlay (separate windows, same origin) stay in
 // step: a `storage` event fires in the other window on every change. A stored value that no longer
 // parses reads as empty rather than throwing. Held counts are the loot log's (the same fold the Sky
 // tab uses); the caller passes the loot history its window can read.
@@ -16,7 +16,6 @@ import { epicClassRows, type EpicClassRow } from './epicProgress'
 const CLASSES_KEY = 'epics.classes'
 const TICKED_KEY = 'epics.ticked'
 const HIDE_DONE_KEY = 'epics.hideDone'
-const HIDE_OUT_OF_ERA_KEY = 'epics.hideOutOfEra'
 
 function readList(key: string): string[] {
   try {
@@ -53,7 +52,6 @@ function useStored<T>(key: string, read: () => T, write: (v: T) => string): [T, 
 
 const readTicked = (): string[] => readList(TICKED_KEY)
 const readHideDone = (): boolean => localStorage.getItem(HIDE_DONE_KEY) === '1'
-const readHideOutOfEra = (): boolean => localStorage.getItem(HIDE_OUT_OF_ERA_KEY) === '1'
 const writeFlag = (v: boolean): string => (v ? '1' : '0')
 
 export interface EpicsState {
@@ -64,8 +62,6 @@ export interface EpicsState {
   toggleTick: (id: string) => void
   hideDone: boolean
   setHideDone: (v: boolean) => void
-  hideOutOfEra: boolean
-  setHideOutOfEra: (v: boolean) => void
   rows: EpicClassRow[]
 }
 
@@ -73,7 +69,6 @@ export function useEpics(loot: readonly LootEvent[]): EpicsState {
   const [classes, setClasses] = useStored<ClassAbbr[]>(CLASSES_KEY, readClasses, JSON.stringify)
   const [tickedList, setTicked] = useStored<string[]>(TICKED_KEY, readTicked, JSON.stringify)
   const [hideDone, setHideDone] = useStored(HIDE_DONE_KEY, readHideDone, writeFlag)
-  const [hideOutOfEra, setHideOutOfEra] = useStored(HIDE_OUT_OF_ERA_KEY, readHideOutOfEra, writeFlag)
 
   const toggleClass = useCallback(
     (cls: ClassAbbr) => setClasses(classes.includes(cls) ? classes.filter((c) => c !== cls) : [...classes, cls]),
@@ -88,5 +83,5 @@ export function useEpics(loot: readonly LootEvent[]): EpicsState {
   const ticked = useMemo(() => new Set(tickedList), [tickedList])
   const rows = useMemo(() => epicClassRows(classes, held, ticked), [classes, held, ticked])
 
-  return { classes, setClasses, toggleClass, toggleTick, hideDone, setHideDone, hideOutOfEra, setHideOutOfEra, rows }
+  return { classes, setClasses, toggleClass, toggleTick, hideDone, setHideDone, rows }
 }

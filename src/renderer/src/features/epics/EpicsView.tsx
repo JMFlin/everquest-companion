@@ -22,13 +22,18 @@ import {
   Typography
 } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import { EPIC_CLASSES, type EpicStepKind } from '@shared/epics'
+import { EPIC_CLASSES, type EpicEra, type EpicStepKind } from '@shared/epics'
 import { classDisplayName } from '@shared/spellLevels'
 import type { View } from '../../appViews'
 import { useLootHistory } from '../loot/useLootHistory'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
 import type { EpicClassRow, EpicStepRow } from './epicProgress'
 import { useEpics, type EpicsState } from './useEpics'
+
+const ERA_CHIP: Record<EpicEra, { label: string; color: 'success' | 'warning' }> = {
+  classic: { label: 'Classic', color: 'success' },
+  kunark: { label: 'Kunark', color: 'warning' }
+}
 
 const KIND_LABEL: Record<Exclude<EpicStepKind, 'drop'>, string> = {
   ground: 'ground spawn',
@@ -81,7 +86,7 @@ function Progress({ row }: { row: EpicClassRow }): JSX.Element {
     <Box sx={{ minWidth: 160 }}>
       <Stack direction="row" justifyContent="space-between">
         <Typography variant="caption" color="text.secondary">
-          {row.doneCount}/{row.countedTotal} farmable now
+          {row.doneCount}/{row.countedTotal} Classic
         </Typography>
         <Typography variant="caption" color="text.secondary">
           {pct}%
@@ -107,8 +112,9 @@ function ItemName({ r, onOpenLoot }: { r: EpicStepRow; onOpenLoot: (item: string
 
 function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; onOpenLoot: (item: string) => void }): JSX.Element {
   const kind = r.step.kind ?? 'drop'
+  const era = ERA_CHIP[r.step.era ?? 'classic']
   return (
-    <TableRow data-testid={`epics-step-${r.id}`} data-done={r.done ? 'true' : 'false'} sx={{ opacity: r.step.outOfEra ? 0.6 : 1 }}>
+    <TableRow data-testid={`epics-step-${r.id}`} data-done={r.done ? 'true' : 'false'}>
       <TableCell padding="checkbox">
         <Checkbox size="small" checked={r.ticked} onChange={() => state.toggleTick(r.id)} slotProps={{ input: { 'aria-label': `I have ${r.step.name}` } }} />
       </TableCell>
@@ -119,7 +125,7 @@ function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; 
       <TableCell>{r.step.source}</TableCell>
       <TableCell>
         <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
-          {r.step.outOfEra && <Chip size="small" color="error" variant="outlined" label="out of era" />}
+          <Chip size="small" color={era.color} variant="outlined" label={era.label} />
           {r.step.optional && <Chip size="small" variant="outlined" label="optional" />}
           {kind !== 'drop' && <Chip size="small" variant="outlined" label={KIND_LABEL[kind]} />}
         </Stack>
@@ -129,7 +135,7 @@ function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; 
 }
 
 function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: EpicsState; onOpenLoot: (item: string) => void }): JSX.Element {
-  const steps = row.steps.filter((r) => !(state.hideDone && r.done) && !(state.hideOutOfEra && r.step.outOfEra))
+  const steps = row.steps.filter((r) => !(state.hideDone && r.done))
   return (
     <Accordion disableGutters data-testid={`epics-class-row-${row.plan.cls}`}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
@@ -176,20 +182,14 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
     <Stack spacing={2} data-testid="epics-view">
       <Typography variant="h5">Epics</Typography>
       <Typography variant="body2" color="text.secondary">
-        Epic 1.0 pieces you can farm before Kunark. Drops count from your loot log; tick anything you
-        bought, crafted, handed in or already held.
+        Epic 1.0 pieces by class, tagged Classic (farm now) or Kunark (wait). Drops count from your loot
+        log; tick anything you bought, crafted, handed in or already held.
       </Typography>
       <ClassPicker state={state} />
-      <Stack direction="row" spacing={2}>
-        <FormControlLabel
-          control={<Checkbox checked={state.hideDone} onChange={(e) => state.setHideDone(e.target.checked)} data-testid="epics-hide-done" />}
-          label="Hide what I have"
-        />
-        <FormControlLabel
-          control={<Checkbox checked={state.hideOutOfEra} onChange={(e) => state.setHideOutOfEra(e.target.checked)} data-testid="epics-hide-out-of-era" />}
-          label="Hide out of era"
-        />
-      </Stack>
+      <FormControlLabel
+        control={<Checkbox checked={state.hideDone} onChange={(e) => state.setHideDone(e.target.checked)} data-testid="epics-hide-done" />}
+        label="Hide what I have"
+      />
       <Box>
         {state.rows.map((row) => (
           <ClassAccordion key={row.plan.cls} row={row} state={state} onOpenLoot={onOpenLoot} />

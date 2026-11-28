@@ -1,8 +1,8 @@
 // epicProgress.ts — the epic pre-farm table joined with what you hold.
 //
 // A step is done when you tick it, or when the loot log counts as many as it needs. Optional steps
-// and out-of-era steps never count against a class's progress: one is a route you may skip, the
-// other cannot be farmed yet. Pure, so the Epics tab and overlay draw the same numbers; value
+// and Kunark steps never count against a class's progress: one is a route you may skip, the other
+// cannot be farmed yet. Pure, so the Epics tab and overlay draw the same numbers; value
 // imports are relative for the node test.
 
 import type { ClassAbbr } from '../../../../shared/classCombo'
@@ -37,7 +37,7 @@ function stepRow(cls: ClassAbbr, step: EpicStep, held: Readonly<Record<string, n
 }
 
 function counts(step: EpicStep): boolean {
-  return step.optional !== true && step.outOfEra !== true
+  return step.optional !== true && (step.era ?? 'classic') === 'classic'
 }
 
 /** Every plan for `classes` (all plans when empty), in table order. */
@@ -56,7 +56,7 @@ export function epicClassRows(
   return out
 }
 
-/** What is left to farm now: not done, not optional, not out of era. */
+/** What is left to farm now: not done, not optional, not Kunark. */
 export function stillToFarm(row: EpicClassRow): EpicStepRow[] {
   return row.steps.filter((r) => !r.done && counts(r.step))
 }
