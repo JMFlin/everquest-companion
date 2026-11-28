@@ -14,7 +14,9 @@
 // THE FIELD MAP, verified by measurement against the owner's install (2026-08-16), and re-measured
 // after the 2026-10-23 client patch, which inserted one column before the resist adjust: every
 // field from 78 on moved up by one, and a row is now 174 fields (Smiting Strike's -250 at 79,
-// Lifetap's category 114 at 87, Rain of Fire's 4 targets at 144, slots at 173):
+// Lifetap's category 114 at 87, Rain of Fire's 4 targets at 144, slots at 173). The 2026-11-17
+// patch inserted 16 more columns after 144, so a row is 190 fields with the slots at 189: the
+// slots are read as the LAST field, which both layouts agree on:
 //
 //   0    spell id                       1    name
 //   8    cast time, ms                  10   recast (re-use) time, ms (JOS-444)
@@ -23,7 +25,7 @@
 //   29   resist type (see axisFromResistType)
 //   30   target type                    36..51  class levels, WAR..BER (255 = cannot use)
 //   79   resist adjust                  144  aemaxtargets (JOS-449)
-//   173  effect slots, `$`-separated
+//   last effect slots, `$`-separated
 //
 // FIELD 14 IS THE MANA COST, verified the way 10 and 144 were — against the committed catalog rather
 // than against a struct listing (owner's install, 2026-08-23). Over the 1,873 catalog spells that
@@ -99,7 +101,8 @@ const CLASS_BARD = 7
 const F_RESIST_ADJ = 79
 /** `aemaxtargets` (JOS-449) — see `aeTargetsField` for the measurement behind the index. */
 const F_AE_MAX_TARGETS = 144
-const F_SLOTS = 173
+/** The fewest fields a row needs: every fixed column up to aemaxtargets, then the slots. */
+const MIN_FIELDS = F_AE_MAX_TARGETS + 2
 
 const EFFECT_HITPOINTS = 0
 const EFFECT_CHARM = 22
@@ -254,7 +257,7 @@ function manaField(f: readonly string[]): { mana?: number } {
 }
 
 function rowInfo(f: readonly string[]): SpellResistInfo {
-  const slots = parseSlots(f[F_SLOTS])
+  const slots = parseSlots(f[f.length - 1])
   const { bardOnly } = classLevels(f)
   const info: SpellResistInfo = {
     axis: axisFromResistType(Number(f[F_RESIST_TYPE])),
@@ -302,7 +305,7 @@ export function parseSpellsUs(text: string): SpellResistTable {
   for (const line of text.split('\n')) {
     if (!line) continue
     const f = line.split('^')
-    if (f.length < F_SLOTS) continue
+    if (f.length < MIN_FIELDS) continue
     const name = f[F_NAME]
     if (!name || !Number.isFinite(Number(f[F_ID]))) continue
     const key = spellCanonKey(name)

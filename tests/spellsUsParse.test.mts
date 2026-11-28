@@ -34,7 +34,8 @@ import { parseSpellsUs } from '../src/main/resist/spellsUsParse'
 
 /**
  * Build one caret row. Only the fields this parser reads are filled; the rest are the padding the
- * real file carries. 174 fields, exactly as the client writes them.
+ * real file carries. 174 fields by default, the layout before the 2026-11-17 patch; `width` 190 is the
+ * layout after it. The slots are the last field either way.
  */
 function row(spec: {
   id: number
@@ -58,6 +59,7 @@ function row(spec: {
   resistAdj?: number
   classes?: Record<number, number>
   slots?: string
+  width?: number
 }): string {
   // The omitted fields default here rather than at each use, which keeps this builder well under
   // the lint config's complexity ceiling as the field map grows (JOS-444 added two).
@@ -73,9 +75,10 @@ function row(spec: {
     resistAdj: 0,
     classes: {} as Record<number, number>,
     slots: '',
+    width: 174,
     ...spec
   }
-  const f = new Array<string>(174).fill('0')
+  const f = new Array<string>(s.width).fill('0')
   f[0] = String(s.id)
   f[1] = s.name
   f[8] = String(s.castMs)
@@ -89,7 +92,7 @@ function row(spec: {
   for (let i = 0; i < 16; i++) f[36 + i] = '255'
   for (const [idx, lvl] of Object.entries(s.classes)) f[36 + Number(idx)] = String(lvl)
   f[79] = String(s.resistAdj)
-  f[173] = s.slots
+  f[s.width - 1] = s.slots
   return f.join('^')
 }
 
@@ -304,4 +307,12 @@ test('JOS-451: a HITPOINT SLOT is effect 0, 100 or 334 — and `hpSlot` is still
 test('a malformed row is skipped rather than half-read', () => {
   const table = parseSpellsUs(['not^a^row', '', TASHANI].join('\n'))
   assert.deepEqual(Object.keys(table), ['tashani'])
+})
+
+test('a 190-field row (the 2026-11-17 client layout) reads its slots from the last field', () => {
+  const spec = { id: 677, name: 'Tashani', castMs: 1000, resistType: 0, targetType: 5, classes: { [ENC]: 20 }, slots: '1|36|1|0|100|0$2|50|-10|0|101|23' }
+  const old = parseSpellsUs(row(spec))
+  const patched = parseSpellsUs(row({ ...spec, width: 190 }))
+  assert.deepEqual(patched, old)
+  assert.ok((patched.tashani?.debuffSlots?.length ?? 0) > 0, 'the debuff slot was read')
 })

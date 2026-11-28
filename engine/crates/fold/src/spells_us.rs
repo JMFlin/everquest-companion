@@ -20,9 +20,11 @@
 //! `slot | effectId | base | limit | calc | max` rather than `… | max | calc`.
 //!
 //! The JavaScript semantics are the hard part. Every scalar goes through `Number(x)` or
-//! `Number(x) || 0`, and the row filter is `f.length < 173` — not 174, so a row with exactly 173
-//! fields passes and then reads `undefined` for its slots. Those are the behaviour the app ships,
-//! and a port that corrected them would disagree with the app on real rows. See [`js_number`].
+//! `Number(x) || 0`. Those are the behaviour the app ships, and a port that corrected them would
+//! disagree with the app on real rows. See [`js_number`].
+//!
+//! The effect slots are the LAST field: a row was 174 fields with them at 173 until the 2026-11-17
+//! client patch inserted 16 columns after aemaxtargets (144), making it 190 with them at 189.
 
 use eqlog::jsstr::js_trim;
 use eqlog::names::spell_canon_key;
@@ -58,7 +60,8 @@ const F_CATEGORY: usize = 87;
 const F_SUBCATEGORY: usize = 88;
 const F_RESIST_ADJ: usize = 79;
 const F_AE_MAX_TARGETS: usize = 144;
-const F_SLOTS: usize = 173;
+/// The fewest fields a row needs: every fixed column up to aemaxtargets, then the slots.
+const MIN_FIELDS: usize = F_AE_MAX_TARGETS + 2;
 
 const EFFECT_HITPOINTS: f64 = 0.0;
 const EFFECT_CHARM: f64 = 22.0;
@@ -355,8 +358,7 @@ struct Slot {
 /// malformed slot field yields `NaN` and that NaN flows into the comparisons below — `NaN >= 0` and
 /// `NaN < 5` are both false, and between them they decide whether a slot becomes a debuff window.
 fn parse_slots(field: Option<&str>) -> Vec<Slot> {
-    // An absent field, which a 173-field row really has (see [`parse_spells_us`]), and also an
-    // empty one, because `''` is falsy over there.
+    // An absent field, and also an empty one, because `''` is falsy over there.
     let Some(field) = field else {
         return Vec::new();
     };
@@ -538,7 +540,7 @@ fn category_id(f: &[&str], i: usize) -> Option<u32> {
 /// by [`parse_spells_us`] before it decides whether this row wins its key, and reading them twice
 /// would be two chances to disagree about what a valid level is.
 fn row_info(f: &[&str], name: &str, class_levels: ClassLevels) -> SpellInfo {
-    let slots = parse_slots(field(f, F_SLOTS));
+    let slots = parse_slots(f.last().copied());
     let bard_only = bard_only(&class_levels);
     let recast_ms = js_number_or_zero(field(f, F_RECAST_MS));
     let ae = js_number_or_zero(field(f, F_AE_MAX_TARGETS));
@@ -581,9 +583,7 @@ fn row_info(f: &[&str], name: &str, class_levels: ClassLevels) -> SpellInfo {
 /// The four filters, in order:
 ///
 ///   * an empty line only — a blank-looking line of spaces falls out at the field-count test.
-///   * `f.length < 173`, not 174: a row with exactly 173 fields passes and then reads `undefined`
-///     for its slots, which [`parse_slots`] answers with none. Tightening this drops rows the app
-///     keeps.
+///   * fewer fields than [`MIN_FIELDS`] — a row too short to reach aemaxtargets and the slots.
 ///   * an empty name only — a whitespace-only name survives here and dies at the key test, because
 ///     `spellCanonKey` trims it to nothing.
 ///   * an id that is not a number. `''` is `0`, which is finite, so an empty id is kept.
@@ -602,7 +602,7 @@ pub fn parse_spells_us(text: &str) -> SpellTable {
             continue;
         }
         let f: Vec<&str> = line.split('^').collect();
-        if f.len() < F_SLOTS {
+        if f.len() < MIN_FIELDS {
             continue;
         }
         let Some(name) = field(&f, F_NAME) else {
@@ -636,14 +636,17 @@ pub fn parse_spells_us(text: &str) -> SpellTable {
 mod tests {
     use super::*;
 
-    /// A row of 174 caret-delimited fields, with the class columns defaulted to `255` (cannot use),
+    /// Where [`row`] puts the slots: the last of its 190 fields, the 2026-11-17 client layout.
+    const F_SLOTS: usize = 189;
+
+    /// A row of 190 caret-delimited fields, with the class columns defaulted to `255` (cannot use),
     /// as the app-side suite's own `row()` helper defaults them.
     ///
     /// The rows below are hand-authored, and that is a rule: the client table is Daybreak's file
     /// and no slice of it may enter this repo. The numbers are the ones the app-side suite
     /// transcribed from a real install, so both suites claim the same thing about the same bytes.
     fn row(fields: &[(usize, &str)]) -> String {
-        let mut f = vec!["0".to_string(); 174];
+        let mut f = vec!["0".to_string(); F_SLOTS + 1];
         for i in 0..F_CLASS_COUNT {
             f[F_CLASS_FIRST + i] = "255".to_string();
         }
@@ -1029,26 +1032,15 @@ mod tests {
     }
 
     #[test]
-    fn a_row_with_exactly_one_hundred_and_seventy_three_fields_is_kept() {
-        // `f.length < 173`, not `< 174`. The row passes and then reads `undefined` for its slots,
-        // which is no slots rather than a panic. Tightening the bound would drop rows the app
-        // keeps.
-        let mut f = vec!["0".to_string(); 173];
+    fn a_row_just_long_enough_to_reach_its_slots_is_kept() {
+        let mut f = vec!["255".to_string(); MIN_FIELDS];
         f[F_NAME] = "Short Row".to_string();
-        for i in 0..F_CLASS_COUNT {
-            f[F_CLASS_FIRST + i] = "255".to_string();
-        }
-        let table = parse_spells_us(&f.join("^"));
-        assert_eq!(table.len(), 1);
-        let info = table.into_values().next().expect("one");
-        assert!(info.hp.is_empty());
-        assert!(info.debuff_slots.is_empty());
-        assert_eq!(info.level_cap, None);
+        assert_eq!(parse_spells_us(&f.join("^")).len(), 1);
     }
 
     #[test]
     fn a_row_one_field_shorter_than_that_is_dropped() {
-        let f = vec!["0".to_string(); 171];
+        let f = vec!["0".to_string(); MIN_FIELDS - 1];
         assert!(parse_spells_us(&f.join("^")).is_empty());
     }
 
