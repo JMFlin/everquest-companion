@@ -36,7 +36,9 @@ async function stepTab(page: Page, log: FixtureLog): Promise<void> {
   const quest = await settleCount(page, '[data-testid^="epics-quest-WAR:q:"]', 10, { timeoutMs: 10_000 })
   check('the expanded class lists its full quest steps', quest >= 10, `${String(quest)} steps`)
   const caption = (await page.textContent('[data-testid="epics-quest-count-WAR"]')) ?? ''
-  check('the summary counts quest steps', /^\d+\/\d+ steps$/.test(caption), caption)
+  check('the summary counts quest steps', /^\d+\/\d+ steps done$/.test(caption), caption)
+  const frost = (await page.textContent('[data-testid="epics-step-WAR:heart of frost"]')) ?? ''
+  check('a row names the zone it drops in', frost.includes('Permafrost Keep'), frost.slice(0, 120))
   check('Diamond starts not done', (await doneAttr(page, 'WAR:diamond')) === 'false')
   log.append("--You have looted a Diamond from a goblin warlock's corpse.--")
   const done = await settle(() => doneAttr(page, 'WAR:diamond'), (v) => v === 'true', { timeoutMs: 20_000 })

@@ -82,12 +82,14 @@ function ClassPicker({ state }: { state: EpicsState }): JSX.Element {
 }
 
 function Progress({ row }: { row: EpicClassRow }): JSX.Element {
-  const pct = row.countedTotal === 0 ? 100 : Math.round((row.doneCount / row.countedTotal) * 100)
+  const done = row.quest.filter((r) => r.done).length
+  const total = row.quest.length
+  const pct = total === 0 ? 100 : Math.round((done / total) * 100)
   return (
     <Box sx={{ minWidth: 160 }}>
       <Stack direction="row" justifyContent="space-between">
-        <Typography variant="caption" color="text.secondary">
-          {row.doneCount}/{row.countedTotal} Classic
+        <Typography variant="caption" color="text.secondary" data-testid={`epics-quest-count-${row.plan.cls}`}>
+          {done}/{total} steps done
         </Typography>
         <Typography variant="caption" color="text.secondary">
           {pct}%
@@ -122,8 +124,9 @@ function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; 
       <TableCell sx={{ color: r.done ? 'success.main' : undefined, fontWeight: 600 }}>
         <ItemName r={r} onOpenLoot={onOpenLoot} />
       </TableCell>
-      <TableCell>{r.held === null ? (r.need > 1 ? `x${String(r.need)}` : '') : `${String(Math.min(r.held, r.need))}/${String(r.need)}`}</TableCell>
+      <TableCell>{r.held === null ? (r.need > 1 ? `x${String(r.need)}` : '') : `${String(r.held)}/${String(r.need)}`}</TableCell>
       <TableCell>{r.step.source}</TableCell>
+      <TableCell>{r.step.zones.join(', ')}</TableCell>
       <TableCell>
         <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
           <Chip size="small" color={era.color} variant="outlined" label={era.label} />
@@ -193,9 +196,6 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
         <Stack direction="row" spacing={2} alignItems="center" sx={{ width: '100%', pr: 2 }}>
           <Chip label={classDisplayName(row.plan.cls)} size="small" color="secondary" variant="outlined" sx={{ minWidth: 110 }} />
           <Typography sx={{ flexGrow: 1 }}>{row.plan.epic}</Typography>
-          <Typography variant="caption" color="text.secondary" data-testid={`epics-quest-count-${row.plan.cls}`}>
-            {row.quest.filter((r) => r.done).length}/{row.quest.length} steps
-          </Typography>
           <Progress row={row} />
         </Stack>
       </AccordionSummary>
@@ -215,6 +215,7 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
                 <TableCell>Item</TableCell>
                 <TableCell>Count</TableCell>
                 <TableCell>Where</TableCell>
+                <TableCell>Zone</TableCell>
                 <TableCell />
               </TableRow>
             </TableHead>
