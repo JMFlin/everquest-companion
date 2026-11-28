@@ -3,6 +3,12 @@
 Researched 2026-11-28. Goal: which class epic 1.0 items can be farmed on EQ Legends
 before Kunark (and the epics) go live.
 
+**Superseded for item lists:** the Epics tab's table (`src/shared/epics.ts`) was re-audited the
+same day against every EQProgression guide below and lists every item per class, tagged by the
+zone you farm it in. The per-class lists here are the first pass and miss items (Power of Wind and
+Water, the Magi`kot pages, most of the Enchanter and Shaman Kunark items, among others). The
+corrections and doubts below still stand.
+
 ## Sources and how to read them
 
 1. **EQL wiki, via this repo's scrape** — `src/main/data/items.json` (scraped

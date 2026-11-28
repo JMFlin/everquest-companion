@@ -41,9 +41,9 @@ off logging, the app simply has nothing to show.
   drops or which quest gives it. The Builds overlay lists just the cells you still need. Import:
   `npx tsx scripts/import-build.mts <loadoutlegends character URL>`. Details:
   [`docs/plans/builds.md`](docs/plans/builds.md).
-- **Epics** — the epic 1.0 pieces each class can farm before Kunark, one row per class like the
-  Sky tab. Drops count from your loot log; tick anything you bought, crafted, handed in or already
-  held. Every row is tagged Classic or Kunark from the wiki's era tag; progress counts the Classic ones.
+- **Epics** — every item each class epic 1.0 asks you to go out and get (audited against the
+  EQProgression guides), one row per class like the Sky tab. Drops count from your loot log; tick anything you bought, crafted, handed in or already
+  held. Every row is tagged Classic or Kunark by where you farm it; progress counts the Classic ones.
   Each class also lists every step of its epic quest, read from the wiki's checklist and tagged
   Kunark when the step names a Kunark zone; tick them as you go (a "loot X" step ticks itself).
   Regenerate with `npx tsx scripts/gen-epic-steps.mts`. The Epics

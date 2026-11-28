@@ -7,13 +7,15 @@
 // imports are relative for the node test.
 
 import type { ClassAbbr } from '../../../../shared/classCombo'
-import { EPIC_PLANS, stepCountable, stepId, type EpicPlan, type EpicQuestStep, type EpicQuestSteps, type EpicStep } from '../../../../shared/epics'
+import { EPIC_PLANS, stepCountable, stepEra, stepId, type EpicEra, type EpicPlan, type EpicQuestStep, type EpicQuestSteps, type EpicStep } from '../../../../shared/epics'
 import epicStepsJson from '../../../../shared/epicSteps.json'
 import { itemCountKey } from '../../lib/itemName'
 
 export interface EpicStepRow {
   id: string
   step: EpicStep
+  /** where it can be farmed */
+  era: EpicEra
   need: number
   /** loot-log count; null when the log cannot see this step */
   held: number | null
@@ -44,7 +46,7 @@ function stepRow(cls: ClassAbbr, step: EpicStep, held: Readonly<Record<string, n
   const need = step.need ?? 1
   const count = stepCountable(step) ? (held[itemCountKey(step.name)] ?? 0) : null
   const isTicked = ticked.has(id)
-  return { id, step, need, held: count, ticked: isTicked, done: isTicked || (count !== null && count >= need) }
+  return { id, step, era: stepEra(step), need, held: count, ticked: isTicked, done: isTicked || (count !== null && count >= need) }
 }
 
 const QUEST_STEPS = epicStepsJson as EpicQuestSteps
@@ -63,8 +65,8 @@ function questRows(cls: ClassAbbr, held: Readonly<Record<string, number>>, ticke
   })
 }
 
-function counts(step: EpicStep): boolean {
-  return step.optional !== true && (step.era ?? 'classic') === 'classic'
+function counts(r: EpicStepRow): boolean {
+  return r.step.optional !== true && r.era === 'classic'
 }
 
 /** Every plan for `classes` (all plans when empty), in table order. */
@@ -77,7 +79,7 @@ export function epicClassRows(
   for (const plan of EPIC_PLANS) {
     if (classes.length > 0 && !classes.includes(plan.cls)) continue
     const steps = plan.steps.map((s) => stepRow(plan.cls, s, held, ticked))
-    const counted = steps.filter((r) => counts(r.step))
+    const counted = steps.filter(counts)
     out.push({ plan, steps, quest: questRows(plan.cls, held, ticked), doneCount: counted.filter((r) => r.done).length, countedTotal: counted.length })
   }
   return out
@@ -85,5 +87,5 @@ export function epicClassRows(
 
 /** What is left to farm now: not done, not optional, not Kunark. */
 export function stillToFarm(row: EpicClassRow): EpicStepRow[] {
-  return row.steps.filter((r) => !r.done && counts(r.step))
+  return row.steps.filter((r) => !r.done && counts(r))
 }
