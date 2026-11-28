@@ -1,7 +1,7 @@
 # EQ Legends Companion
 
 > **This is a fork** of [jmoyers/everquest-companion](https://github.com/jmoyers/everquest-companion)
-> that adds Motes and Builds. Build and sync instructions: [`FORK.md`](FORK.md).
+> that adds Motes, Builds and Epics. Build and sync instructions: [`FORK.md`](FORK.md).
 
 A Windows desktop companion for **EverQuest Legends**. It reads the log file the game
 already writes and turns it into live, useful views — a DPS meter, floating overlays,
@@ -41,6 +41,12 @@ off logging, the app simply has nothing to show.
   drops or which quest gives it. The Builds overlay lists just the cells you still need. Import:
   `npx tsx scripts/import-build.mts <loadoutlegends character URL>`. Details:
   [`docs/plans/builds.md`](docs/plans/builds.md).
+- **Epics** — the epic 1.0 pieces each class can farm before Kunark, one row per class like the
+  Sky tab. Drops count from your loot log; tick anything you bought, crafted, handed in or already
+  held. Items the wiki marks out of era are listed but flagged and left out of progress. The Epics
+  overlay lists what is still to farm for the classes you chose in the tab. Data and sources:
+  [`src/shared/epics.ts`](src/shared/epics.ts),
+  [`docs/research/epic-prefarm-pre-kunark.md`](docs/research/epic-prefarm-pre-kunark.md).
 - **Sound alerts** — play a sound when something happens: a charm break, a buff fading,
   a raid target dying, or any log line you write a rule for. Voice packs included.
 

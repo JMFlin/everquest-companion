@@ -27,6 +27,8 @@ export type View =
   | 'motes'
   // Saved gear builds compared cell by cell against what you wear, with each piece's source.
   | 'builds'
+  // Epic 1.0 pieces each class can farm before Kunark, counted from the loot log.
+  | 'epics'
   | 'buffs'
   | 'timers'
   | 'preferences'
@@ -94,6 +96,7 @@ export const VIEW_LABELS: Record<View, string> = {
   wishlist: 'Wish list',
   motes: 'Motes',
   builds: 'Builds',
+  epics: 'Epics',
   buffs: 'Buffs',
   timers: 'Timers',
   preferences: 'Preferences',
@@ -122,6 +125,7 @@ const KNOWN_VIEWS: View[] = [
   'wishlist',
   'motes',
   'builds',
+  'epics',
   'buffs',
   'timers',
   'preferences',

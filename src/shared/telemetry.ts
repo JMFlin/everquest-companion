@@ -114,10 +114,11 @@ export const TELEMETRY_VIEWS = [
   // JOS-326 fills it, and how often anyone opens a placeholder is exactly the sort of thing the
   // dwell histogram is for.
   'wishlist',
-  // Fork-only Motes and Builds tabs: the upstream ingest Lambda does not know them, so a batch
+  // Fork-only Motes, Builds and Epics tabs: the upstream ingest Lambda does not know them, so a batch
   // carrying one is refused there. Accepted for a local build; opt out of usage analytics to avoid the drop.
   'motes',
   'builds',
+  'epics',
   // The gear area's Character tab (JOS-45, released JOS-327). SAME CLOSED-ENUM DEPLOY ORDER as every
   // member added since JOS-119 — the ingest Lambda validates through this module, so the server has
   // to learn the value before a client that can emit it ships, or one dwell on this tab 400s the
@@ -168,9 +169,10 @@ export const TELEMETRY_OVERLAY_KINDS = [
   // carrying a value the server has not learned yet is refused WHOLE with a 400 the client classes
   // as permanent and drops. The server ships first.
   'conCard',
-  // Fork-only motes and builds overlays — same upstream-refusal caveat as the Motes tab above.
+  // Fork-only motes, builds and epics overlays — same upstream-refusal caveat as the Motes tab above.
   'motes',
-  'builds'
+  'builds',
+  'epics'
 ] as const
 export type TelemetryOverlayKind = (typeof TELEMETRY_OVERLAY_KINDS)[number]
 
