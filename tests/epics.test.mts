@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json' with { type: 'json' }
 import { EPIC_CLASSES, EPIC_PLANS, stepId, type EpicStep } from '../src/shared/epics'
-import { eraBadge } from '../src/shared/planner/era'
+import { eraFromTag } from '../src/shared/planner/era'
 import { epicClassRows, stillToFarm } from '../src/renderer/src/features/epics/epicProgress'
 
 const catalog = itemsJson.items as Record<string, { eraTag?: string } | undefined>
@@ -19,13 +19,13 @@ test('every item is spelled as the wiki catalog spells it', () => {
   assert.deepEqual(missing, [])
 })
 
-test('the out-of-era flag is the wiki badge for that item', () => {
+test('the era is the expansion the wiki tags the item with, untagged reading Classic', () => {
   const drift = items
     .filter((s) => catalog[s.name.toLowerCase()] !== undefined)
     .filter((s) => {
       const tag = catalog[s.name.toLowerCase()]?.eraTag
-      const out = tag !== undefined && eraBadge(tag) === 'out'
-      return out !== (s.outOfEra === true)
+      const wiki = tag === undefined ? 'classic' : (eraFromTag(tag) ?? 'classic')
+      return wiki !== (s.era ?? 'classic')
     })
     .map((s) => s.name)
   assert.deepEqual(drift, [])
@@ -54,7 +54,7 @@ test('a step needing several copies waits for all of them', () => {
   assert.equal(shd.steps.find((r) => r.step.name === 'Enchanted Platinum Bar')?.need, 3)
 })
 
-test('optional and out-of-era steps neither count toward progress nor appear as still to farm', () => {
+test('optional and Kunark steps neither count toward progress nor appear as still to farm', () => {
   const [mnk] = epicClassRows(['MNK'], {}, new Set())
   assert.equal(mnk.countedTotal, 1)
   assert.deepEqual(stillToFarm(mnk).map((r) => r.step.name), ['Robe of the Lost Circle'])

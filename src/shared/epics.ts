@@ -2,7 +2,7 @@
 //
 // Hand-authored from docs/research/epic-prefarm-pre-kunark.md, which carries the sources and the
 // corrections behind every row. Item names are the wiki catalog's spelling (src/main/data/items.json)
-// so a loot line counts them; `outOfEra` mirrors the wiki's own era badge for that item.
+// so a loot line counts them; `era` is the expansion the wiki's era tag for that item names.
 // tests/epics.test.mts pins both against the catalog, so a rename or a re-scrape cannot drift past.
 
 import type { ClassAbbr } from './classCombo'
@@ -11,6 +11,9 @@ import type { ClassAbbr } from './classCombo'
  * How an entry is obtained. Only `drop` prints a loot line the log can count; everything else is
  * ticked by hand (vendor buys, combines, ground spawns, steals and quest rewards print no loot line).
  */
+/** Classic is farmable now; Kunark waits for the expansion (the wiki tags the epic chain Kunark). */
+export type EpicEra = 'classic' | 'kunark'
+
 export type EpicStepKind = 'drop' | 'ground' | 'vendor' | 'craft' | 'pickpocket' | 'quest' | 'task'
 
 export interface EpicStep {
@@ -22,8 +25,8 @@ export interface EpicStep {
   source: string
   /** drop when absent */
   kind?: EpicStepKind
-  /** the EQL wiki draws its red "Out of Era" badge on this item */
-  outOfEra?: boolean
+  /** the expansion the wiki tags the item with; classic when absent */
+  era?: EpicEra
   /** only one route of the epic needs it */
   optional?: boolean
 }
@@ -38,10 +41,10 @@ export interface EpicPlan {
 }
 
 const FORAGE: readonly EpicStep[] = [
-  { name: 'Chilled Tundra Root', source: 'Forage', kind: 'ground', outOfEra: true },
-  { name: 'Ripened Heartfruit', source: 'Forage', kind: 'ground', outOfEra: true },
-  { name: 'Speckled Molded Mushroom', source: 'Forage', kind: 'ground', outOfEra: true },
-  { name: 'Sweetened Mudroot', source: 'Forage', kind: 'ground', outOfEra: true }
+  { name: 'Chilled Tundra Root', source: 'Forage', kind: 'ground', era: 'kunark' },
+  { name: 'Ripened Heartfruit', source: 'Forage', kind: 'ground', era: 'kunark' },
+  { name: 'Speckled Molded Mushroom', source: 'Forage', kind: 'ground', era: 'kunark' },
+  { name: 'Sweetened Mudroot', source: 'Forage', kind: 'ground', era: 'kunark' }
 ]
 
 const BATWINGS: EpicStep = {
@@ -73,10 +76,10 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       { name: 'Amygdalan Tendril', source: 'Amygdalan warrior, Plane of Fear' },
       { name: 'Red Dragon Scales', source: 'Lord Nagafen / Zordakalicus Ragefire' },
       { name: 'White Dragon Scales', source: 'Lady Vox, Permafrost' },
-      { name: 'Kedge Backbone', source: 'Phinigel Autropos, Kedge Keep (uncommon, 12h)', outOfEra: true },
-      { name: 'Alluring Horn', source: 'Quag Maelstrom, Seafury Island, Ocean of Tears', outOfEra: true },
+      { name: 'Kedge Backbone', source: 'Phinigel Autropos, Kedge Keep (uncommon, 12h)', era: 'kunark' },
+      { name: 'Alluring Horn', source: 'Quag Maelstrom, Seafury Island, Ocean of Tears', era: 'kunark' },
       { name: 'Metal Bits', source: 'Blacksmithing, trivial 18', kind: 'craft' },
-      { name: 'Onyx Drake Gut', source: 'Blackwing, Rathe Mountains', outOfEra: true }
+      { name: 'Onyx Drake Gut', source: 'Blackwing, Rathe Mountains', era: 'kunark' }
     ],
     notes: []
   },
@@ -94,14 +97,14 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     epic: 'Nature Walkers Scimitar',
     steps: [
       ...FORAGE,
-      { name: 'Clean Lakewater', source: 'Corrupted shaman, Lake Rathetear', outOfEra: true },
-      { name: 'Ancient Rock', source: 'Corrupted hill giant, Rathe Mountains', outOfEra: true },
-      { name: 'Chunk of Tundra', source: 'Corrupted wooly mammoth, Everfrost', outOfEra: true },
-      { name: 'Ocean of Tears Seavines', source: 'Corrupted seafury cyclops, Ocean of Tears', outOfEra: true },
+      { name: 'Clean Lakewater', source: 'Corrupted shaman, Lake Rathetear', era: 'kunark' },
+      { name: 'Ancient Rock', source: 'Corrupted hill giant, Rathe Mountains', era: 'kunark' },
+      { name: 'Chunk of Tundra', source: 'Corrupted wooly mammoth, Everfrost', era: 'kunark' },
+      { name: 'Ocean of Tears Seavines', source: 'Corrupted seafury cyclops, Ocean of Tears', era: 'kunark' },
       { name: 'Kedge Cave Crystals', source: 'Corrupted seahorse, Kedge Keep' },
-      { name: 'Green Heartwood Branch', source: 'Corrupted brownie, Lesser Faydark', outOfEra: true },
-      { name: 'Gleaming Unicorn Horn', source: 'Pained unicorn, Lesser Faydark', outOfEra: true },
-      { name: 'Fleshbound Tome', source: 'Dark Elf Corruptor, East Karana', outOfEra: true },
+      { name: 'Green Heartwood Branch', source: 'Corrupted brownie, Lesser Faydark', era: 'kunark' },
+      { name: 'Gleaming Unicorn Horn', source: 'Pained unicorn, Lesser Faydark', era: 'kunark' },
+      { name: 'Fleshbound Tome', source: 'Dark Elf Corruptor, East Karana', era: 'kunark' },
       BATWINGS,
       { name: 'Amiable with Pandos', source: 'Muffin quest, West Freeport', kind: 'task' }
     ],
@@ -118,8 +121,8 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       { name: 'Charm and Sacrifice', source: 'Book on a table in the Plane of Sky quest room (5h respawn)', kind: 'ground' },
       { name: 'Head of the Serpent', source: 'Wraith of a Shissar, top of the Fear temple' },
       { name: 'Essence of a Vampire', source: 'Forsaken revenant, Plane of Hate (rare)' },
-      { name: "Innoruuk's Word", source: 'Verina Tomb, Neriak Third Gate', outOfEra: true },
-      { name: 'Snow Blossoms', source: 'Oggok quest', kind: 'quest', outOfEra: true }
+      { name: "Innoruuk's Word", source: 'Verina Tomb, Neriak Third Gate', era: 'kunark' },
+      { name: 'Snow Blossoms', source: 'Oggok quest', kind: 'quest', era: 'kunark' }
     ],
     notes: ['Charm and Sacrifice is one book; the catalog\'s "Sacrifice" is an unrelated Velious drop.']
   },
@@ -147,7 +150,7 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       { name: 'Torn Page of Mastery Water', source: 'Najena magicians and jail named (very rare); Cazic Thule alligators' },
       { name: 'Torn Page of Mastery Wind', source: 'Najena magicians and jail named (very rare); Cazic Thule alligators' },
       { name: 'Torn Page of Mastery Fire', source: 'Najena magicians and jail named (very rare); Cazic Thule alligators' },
-      { name: 'Power of Fire', source: 'Solusek A elementals', outOfEra: true }
+      { name: 'Power of Fire', source: 'Solusek A elementals', era: 'kunark' }
     ],
     notes: []
   },
@@ -158,7 +161,7 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       { name: 'Robe of the Lost Circle', source: 'Brother Zephyl (Rathe Mtns) or Brother Qwinn (S. Karana). Lvl 61, 20-40% drop, -500 Ashen Order' },
       { name: 'Purple Headband', source: 'Brother Qwinn - only for the alternate route', optional: true },
       { name: 'Red Sash of Order', source: 'Brother Zephyl - only for the alternate route', optional: true },
-      { name: 'Charred Scale', source: 'Eejag, Lavastorm', outOfEra: true }
+      { name: 'Charred Scale', source: 'Eejag, Lavastorm', era: 'kunark' }
     ],
     notes: ["Metal Pipes (Chardok / Karnor's) and the Immortals (Skyfire) wait for Kunark."]
   },
@@ -211,7 +214,7 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     steps: [
       { name: 'Stained Parchment Top', source: 'Pickpocket Founy Jestands, North Kaladim', kind: 'pickpocket' },
       { name: 'Stained Parchment Bottom', source: 'Pickpocket Tani N`Mar, Neriak Third Gate', kind: 'pickpocket' },
-      { name: 'Book of Souls', source: 'Ground spawn, Plane of Hate (~10h)', kind: 'ground', outOfEra: true },
+      { name: 'Book of Souls', source: 'Ground spawn, Plane of Hate (~10h)', kind: 'ground', era: 'kunark' },
       { name: 'Bottle of Milk', need: 2, source: 'Vendor', kind: 'vendor' },
       { name: 'Robe of the Kedge', source: 'Phinigel Autropos, Kedge Keep - for the Cazic Quill' },
       { name: 'Robe of the Ishva', source: 'The Ishva Mal, Splitpaw - for the Cazic Quill' },
@@ -222,9 +225,9 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       { name: 'Mithril Two-Handed Sword', source: 'Froglok king, Lower Guk - for the Jagged Diamond Dagger' },
       { name: 'Gigantic Zweihander', source: 'Karg IceBear, Everfrost - for the Jagged Diamond Dagger' },
       { name: '100pp', source: 'For the quest', kind: 'task' },
-      { name: "Stanos' Pouch", source: 'Epic quest', kind: 'quest', outOfEra: true },
-      { name: 'Cazic Quill', source: 'Epic quest - from the four robes', kind: 'quest', outOfEra: true },
-      { name: 'Jagged Diamond Dagger', source: 'Vilnius the Small, West Karana - for the four weapons', kind: 'quest', outOfEra: true }
+      { name: "Stanos' Pouch", source: 'Epic quest', kind: 'quest', era: 'kunark' },
+      { name: 'Cazic Quill', source: 'Epic quest - from the four robes', kind: 'quest', era: 'kunark' },
+      { name: 'Jagged Diamond Dagger', source: 'Vilnius the Small, West Karana - for the four weapons', kind: 'quest', era: 'kunark' }
     ],
     notes: ['The Stanos\' Pouch rapiers are a P99-only step; EQL does not need them.']
   },
@@ -240,7 +243,7 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       GHOULBANE,
       { name: 'Soul Leech, Dark Sword of Blood', source: 'Cazic-Thule, Plane of Fear' },
       { name: 'Blade of Abrogation', source: 'Any Plane of Sky island (rare)' },
-      { name: 'Dusty Tome', source: 'Ratman guard, The Hole', outOfEra: true },
+      { name: 'Dusty Tome', source: 'Ratman guard, The Hole', era: 'kunark' },
       { name: 'Drake Spine', source: 'Rharzar, Rathe Mountains' },
       { name: 'Decrepit Hide', source: 'Ashenbone drake, Plane of Hate' },
       { name: 'Cell Key', source: 'Chest, The Hole' }
@@ -254,7 +257,7 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       { name: 'Envy', source: 'Glaron the Wicked, Rathe Mountains' },
       { name: "Marr's Promise", source: 'Tabien the Goodly, Rathe Mountains' },
       { name: "Child's Tear", source: 'Iksar broodling, Plane of Fear (spawns after a golem dies)' },
-      { name: 'Woe', source: 'Kunark', outOfEra: true }
+      { name: 'Woe', source: 'Kunark', era: 'kunark' }
     ],
     notes: [
       'Truespirit faction cannot be built ahead: the quest has to be done in full, with no repeats.',
@@ -282,7 +285,7 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     epic: 'Staff of the Four',
     steps: [
       { name: 'Blue Crystal Staff', source: 'Phinigel Autropos, Kedge Keep (uncommon, 12h)' },
-      { name: "Ro's Breath", source: 'Dargon, Halas: 800-1200pp - save the plat now', kind: 'vendor', outOfEra: true }
+      { name: "Ro's Breath", source: 'Dargon, Halas: 800-1200pp - save the plat now', kind: 'vendor', era: 'kunark' }
     ],
     notes: ["Gnarled Staff (Venril Sathir, Karnor's Castle) waits for Kunark."]
   }
