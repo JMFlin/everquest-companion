@@ -27,7 +27,7 @@ import { classDisplayName } from '@shared/spellLevels'
 import type { View } from '../../appViews'
 import { useLootHistory } from '../loot/useLootHistory'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
-import type { EpicClassRow, EpicStepRow } from './epicProgress'
+import type { EpicClassRow, EpicQuestRow, EpicStepRow } from './epicProgress'
 import { useEpics, type EpicsState } from './useEpics'
 
 const ERA_CHIP: Record<EpicEra, { label: string; color: 'success' | 'warning' }> = {
@@ -134,6 +134,56 @@ function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; 
   )
 }
 
+function QuestStep({ r, state }: { r: EpicQuestRow; state: EpicsState }): JSX.Element {
+  const era = ERA_CHIP[r.step.era]
+  return (
+    <Stack
+      direction="row"
+      spacing={1}
+      alignItems="flex-start"
+      sx={{ pl: r.step.depth * 3, py: 0.25 }}
+      data-testid={`epics-quest-${r.id}`}
+      data-done={r.done ? 'true' : 'false'}
+    >
+      <Checkbox
+        size="small"
+        checked={r.done}
+        disabled={r.done && !r.ticked}
+        onChange={() => state.toggleTick(r.id)}
+        sx={{ p: 0.25 }}
+        slotProps={{ input: { 'aria-label': r.step.text } }}
+      />
+      <Typography variant="body2" sx={{ flexGrow: 1, pt: 0.25, color: r.done ? 'success.main' : undefined }}>
+        {r.step.text}
+      </Typography>
+      <Chip size="small" color={era.color} variant="outlined" label={era.label} />
+    </Stack>
+  )
+}
+
+/** The full quest, grouped under the checklist's own part names. */
+function QuestSteps({ rows, state }: { rows: EpicQuestRow[]; state: EpicsState }): JSX.Element {
+  const shown = rows.filter((r) => !(state.hideDone && r.done))
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+        Quest steps
+      </Typography>
+      {shown.length === 0 && <Typography color="text.secondary">Every step is done.</Typography>}
+      {shown.map((r, i) => (
+        <Box key={r.id}>
+          {r.step.part !== null && r.step.part !== shown[i - 1]?.step.part && (
+            <Typography variant="caption" color="secondary" sx={{ display: 'block', mt: 1, fontWeight: 600 }}>
+              {r.step.part}
+            </Typography>
+          )}
+          <QuestStep r={r} state={state} />
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
 function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: EpicsState; onOpenLoot: (item: string) => void }): JSX.Element {
   const steps = row.steps.filter((r) => !(state.hideDone && r.done))
   return (
@@ -142,6 +192,9 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
         <Stack direction="row" spacing={2} alignItems="center" sx={{ width: '100%', pr: 2 }}>
           <Chip label={classDisplayName(row.plan.cls)} size="small" color="secondary" variant="outlined" sx={{ minWidth: 110 }} />
           <Typography sx={{ flexGrow: 1 }}>{row.plan.epic}</Typography>
+          <Typography variant="caption" color="text.secondary" data-testid={`epics-quest-count-${row.plan.cls}`}>
+            {row.quest.filter((r) => r.done).length}/{row.quest.length} steps
+          </Typography>
           <Progress row={row} />
         </Stack>
       </AccordionSummary>
@@ -152,7 +205,7 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
           </Alert>
         ))}
         {steps.length === 0 ? (
-          <Typography color="text.secondary">Nothing left to show for this class.</Typography>
+          <Typography color="text.secondary">Nothing left to farm for this class.</Typography>
         ) : (
           <Table size="small">
             <TableHead>
@@ -171,6 +224,7 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
             </TableBody>
           </Table>
         )}
+        <QuestSteps rows={row.quest} state={state} />
       </AccordionDetails>
     </Accordion>
   )
@@ -182,7 +236,7 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
     <Stack spacing={2} data-testid="epics-view">
       <Typography variant="h5">Epics</Typography>
       <Typography variant="body2" color="text.secondary">
-        Epic 1.0 pieces by class, tagged Classic (farm now) or Kunark (wait). Drops count from your loot
+        Epic 1.0 pieces to farm and every quest step, by class, tagged Classic (farm now) or Kunark (wait). Drops count from your loot
         log; tick anything you bought, crafted, handed in or already held.
       </Typography>
       <ClassPicker state={state} />

@@ -291,6 +291,21 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
   }
 ]
 
+/** One step of an epic's full quest, as the wiki checklist states it (src/shared/epicSteps.json). */
+export interface EpicQuestStep {
+  /** the heading or bold line this step sits under; null before the first one */
+  part: string | null
+  /** 0 for a top-level bullet, one more per level of nesting */
+  depth: number
+  text: string
+  /** Kunark when the step names a Kunark zone */
+  era: EpicEra
+  /** the item a "loot X" step names, so the loot log can tick it */
+  loot?: string
+}
+
+export type EpicQuestSteps = Partial<Record<ClassAbbr, EpicQuestStep[]>>
+
 /** The classes with an epic plan, in table order. */
 export const EPIC_CLASSES: readonly ClassAbbr[] = EPIC_PLANS.map((p) => p.cls)
 

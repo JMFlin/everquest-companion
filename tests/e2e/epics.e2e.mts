@@ -33,6 +33,10 @@ async function stepTab(page: Page, log: FixtureLog): Promise<void> {
   const one = await settleCount(page, ROWS, 1, { timeoutMs: 10_000 })
   check('a class chip narrows the list to that class', one === 1, `${String(one)} rows`)
   await page.click('[data-testid="epics-class-row-WAR"] .MuiAccordionSummary-root')
+  const quest = await settleCount(page, '[data-testid^="epics-quest-WAR:q:"]', 10, { timeoutMs: 10_000 })
+  check('the expanded class lists its full quest steps', quest >= 10, `${String(quest)} steps`)
+  const caption = (await page.textContent('[data-testid="epics-quest-count-WAR"]')) ?? ''
+  check('the summary counts quest steps', /^\d+\/\d+ steps$/.test(caption), caption)
   check('Diamond starts not done', (await doneAttr(page, 'WAR:diamond')) === 'false')
   log.append("--You have looted a Diamond from a goblin warlock's corpse.--")
   const done = await settle(() => doneAttr(page, 'WAR:diamond'), (v) => v === 'true', { timeoutMs: 20_000 })
