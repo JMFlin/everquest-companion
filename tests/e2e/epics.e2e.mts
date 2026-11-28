@@ -1,0 +1,91 @@
+/**
+ * Headless Electron integration test for THE EPICS TAB AND OVERLAY (src/shared/epics.ts).
+ *
+ * The table and progress rules are unit-tested (tests/epics.test.mts); this spec pins the chain a
+ * real app has: the tab lists every class, a class chip narrows it, a loot line the harness plays
+ * into the tailed log marks a drop done, and the overlay follows the tab's class choice and ticks
+ * across windows.
+ */
+import type { ElectronApplication, Page } from 'playwright-core'
+import { buildIfStale, check, countOf, dumpArtifacts, failures, reportRun, settleCount } from './appHarness.mjs'
+import { mainWindow, overlayWindow } from './appWindow.mjs'
+import { launchOnFixture, stageFixture, type FixtureLog } from './logFixture.mjs'
+import { settle, settleGone } from './settle.mjs'
+
+const ROWS = '[data-testid^="epics-class-row-"]'
+
+async function answerNotice(page: Page): Promise<void> {
+  const notice = '[data-testid="telemetry-notice"]'
+  if ((await countOf(page, notice)) === 0) return
+  await page.click('[data-testid="telemetry-notice-off"]')
+  await settleGone(page, notice, { timeoutMs: 8_000 })
+}
+
+function doneAttr(page: Page, id: string): Promise<string | null> {
+  return page.getAttribute(`[data-testid="epics-step-${id}"]`, 'data-done').catch(() => null)
+}
+
+async function stepTab(page: Page, log: FixtureLog): Promise<void> {
+  await page.click('[data-testid="nav-epics"]', { timeout: 60_000 })
+  const all = await settleCount(page, ROWS, 14, { timeoutMs: 20_000 })
+  check('with no class chosen the tab lists all fourteen epics', all === 14, `${String(all)} rows`)
+  await page.click('[data-testid="epics-class-WAR"]')
+  const one = await settleCount(page, ROWS, 1, { timeoutMs: 10_000 })
+  check('a class chip narrows the list to that class', one === 1, `${String(one)} rows`)
+  await page.click('[data-testid="epics-class-row-WAR"] .MuiAccordionSummary-root')
+  check('Diamond starts not done', (await doneAttr(page, 'WAR:diamond')) === 'false')
+  log.append("--You have looted a Diamond from a goblin warlock's corpse.--")
+  const done = await settle(() => doneAttr(page, 'WAR:diamond'), (v) => v === 'true', { timeoutMs: 20_000 })
+  check('a looted Diamond marks the step done', done === 'true', String(done))
+}
+
+async function stepOverlay(app: ElectronApplication, page: Page): Promise<void> {
+  await page.evaluate(() =>
+    (window as unknown as { eq: { toggleOverlay: (k: string) => Promise<boolean> } }).eq.toggleOverlay('epics')
+  )
+  const overlay = await overlayWindow(app, 'epics', 20_000)
+  if (overlay === null) {
+    check('the epics overlay opens', false)
+    return
+  }
+  const blocks = await settleCount(overlay, '[data-testid^="epics-overlay-class-"]', 1, { timeoutMs: 20_000 })
+  check('the overlay shows the tab’s class', blocks === 1 && (await countOf(overlay, '[data-testid="epics-overlay-class-WAR"]')) === 1)
+  check('a done drop is not listed', (await countOf(overlay, '[data-testid="epics-overlay-step-WAR:diamond"]')) === 0)
+  check('an undone drop is listed', (await countOf(overlay, '[data-testid="epics-overlay-step-WAR:heart of frost"]')) === 1)
+  await page.click('[data-testid="epics-step-WAR:heart of frost"] input[type="checkbox"]')
+  const gone = await settle(
+    () => countOf(overlay, '[data-testid="epics-overlay-step-WAR:heart of frost"]'),
+    (n) => n === 0,
+    { timeoutMs: 10_000 }
+  )
+  check('ticking it in the tab removes it from the overlay', gone === 0, String(gone))
+}
+
+async function main(): Promise<void> {
+  buildIfStale()
+  const log = stageFixture('e2e-planner.log')
+  const { app, close } = await launchOnFixture(log)
+  let page: Page | null = null
+  try {
+    page = await mainWindow(app)
+    const consoleErrors: string[] = []
+    page.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(m.text())
+    })
+    page.on('pageerror', (e) => consoleErrors.push(String(e)))
+    await page.waitForSelector('[data-testid="nav-overview"]', { timeout: 60_000 })
+    await answerNotice(page)
+    await stepTab(page, log)
+    await stepOverlay(app, page)
+    check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
+    if (failures.length) await dumpArtifacts(page, 'epics-FAIL')
+  } finally {
+    await close()
+  }
+  reportRun()
+}
+
+main().catch((err: unknown) => {
+  console.error('e2e: harness error —', err)
+  process.exitCode = 1
+})

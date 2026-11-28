@@ -33,7 +33,8 @@ export const OVERLAY_KIND_LABEL: Record<OverlayKind, string> = {
   alertBanner: 'Alert banner',
   conCard: 'Mob card on con',
   motes: 'Motes',
-  builds: 'Builds'
+  builds: 'Builds',
+  epics: 'Epics'
 }
 
 /**
@@ -59,6 +60,7 @@ export const OVERLAY_LABEL_ORDER: readonly OverlayKind[] = [
   'respawn',
   'motes',
   'builds',
+  'epics',
   'toast',
   'alertBanner',
   'conCard'

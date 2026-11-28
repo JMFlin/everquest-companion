@@ -515,5 +515,6 @@ export const OVERLAY_TITLE: Partial<Record<OverlayKind, string>> = {
   alertBanner: 'Alert Banner Overlay',
   conCard: 'Mob Card Overlay',
   motes: 'Motes Overlay',
-  builds: 'Builds Overlay'
+  builds: 'Builds Overlay',
+  epics: 'Epics Overlay'
 }

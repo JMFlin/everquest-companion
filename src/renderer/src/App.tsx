@@ -35,6 +35,7 @@ import GearView from './features/gear/GearView'
 import WishlistView from './features/wishlist/WishlistView'
 import MotesView from './features/motes/MotesView'
 import { BuildsTab } from './features/builds/BuildsView'
+import { EpicsTab } from './features/epics/EpicsView'
 import BossView from './features/bosses/BossView'
 import MobsView from './features/mobs/MobsView'
 import MapsView from './features/maps/MapsView'
@@ -153,6 +154,7 @@ function PlainView({
       {/* The view check lives in the feature file, the SpellDrill rule: one more branch here would
           cross `PlainView`'s complexity ceiling. */}
       <BuildsTab view={view} viewKey={viewKey} />
+      <EpicsTab view={view} viewKey={viewKey} onOpenLoot={routing.openLoot} />
       {view === 'buffs' && <BuffsView key={viewKey} />}
       {/* Respawn clocks (JOS-194). Character-scoped like the rest: the remount `key` is the
           whole contract, since the watch list lives in the store and the clocks are re-derived
