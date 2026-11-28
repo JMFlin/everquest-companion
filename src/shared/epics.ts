@@ -74,7 +74,7 @@ const SHINING_ROBES: EpicStep = {
 
 const GHOULBANE: EpicStep = {
   name: 'Ghoulbane',
-  source: 'Froglok shin lord (rare) or Joren Nobleheart (always)',
+  source: "Froglok shin lord (rare) or Joren Nobleheart (always); or Ryshon Hunsti's quest, West Karana",
   zones: ['Upper Guk', 'South Felwithe']
 }
 
@@ -248,10 +248,24 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     cls: 'PAL',
     epic: 'Fiery Defender',
     steps: [
-      { name: 'SoulFire', source: 'Classic quest', zones: [], kind: 'quest' },
+      { name: 'Glowing Sword Hilt', source: 'Xicotl, spa room (Mistmoore guard is the placeholder) - SoulFire', zones: ['Castle Mistmoore'] },
+      { name: 'A Spider Venom Sac', source: 'Tarantulas - SoulFire', zones: ['The Northern Desert of Ro'] },
+      { name: 'Cloth Shirt', source: 'Vendor: Germe Threadspinner, hut on the north wall - SoulFire', zones: ['West Commonlands', 'East Commonlands'], kind: 'vendor' },
+      { name: 'Token of Truth', source: 'Guard Willia, spawned by Merko Quetalis - SoulFire', zones: ['North Freeport'] },
+      { name: 'Testimony of Truth', source: "Sir Lucan D'Lere (makes Freeport KOS) - SoulFire", zones: ['West Freeport', 'East Freeport'] },
+      { name: "Drom's Champagne", need: 4, source: 'Vendor: Gregor Nasin, one at a time to Tykar Renlin - SoulFire', zones: ['East Freeport'], kind: 'vendor' },
+      { name: 'Snake Scales', source: 'Snakes - for the Bog Juice', zones: ['West Commonlands', 'East Commonlands', 'West Freeport'] },
+      { name: 'Water Flask', source: 'Any town vendor - for the Bog Juice', zones: [], kind: 'vendor' },
+      { name: 'Bottle', source: 'Any town vendor - for the Bog Juice', zones: [], kind: 'vendor' },
+      { name: 'Bog Juice', source: 'Brewing, trivial 21: Water Flask + Bottle + Snake Scales - SoulFire', zones: [], kind: 'craft' },
+      { name: 'Rat Ears', source: 'Rats - for the Edible Goo', zones: ['West Commonlands', 'East Commonlands', 'West Freeport'] },
+      { name: 'Fire Beetle Eye', source: 'Fire beetles - for the Edible Goo', zones: ['West Commonlands', 'East Commonlands', 'West Freeport'] },
+      { name: 'Edible Goo', source: 'Baking, trivial 21: Fire Beetle Eye + Rat Ears - SoulFire', zones: [], kind: 'craft' },
+      { name: 'Amiable with Knights of Truth', source: 'For Altunic Jartin; Warmly for Valeron Dushire - SoulFire', zones: [], kind: 'task' },
+      { name: 'Warmly with Priests of Life', source: 'Bone chips or Koalindl fish turn-ins, Qeynos - for Brother Hayle, SoulFire', zones: [], kind: 'task' },
       GHOULBANE,
-      { name: 'Torn, Frost Covered Book', source: 'Lady Vox, Gorenaire or Faydedar', zones: ['Permafrost Keep', 'The Dreadlands', 'Timorous Deep'] },
-      { name: 'Torn, Burnt Book', source: 'Lord Nagafen, Talendor or Severilous', zones: ["Nagafen's Lair", 'Skyfire Mountains', 'The Emerald Jungle'] },
+      { name: 'Torn, Frost Covered Book', source: 'Lady Vox, Gorenaire or Faydedar - Fiery Avenger', zones: ['Permafrost Keep', 'The Dreadlands', 'Timorous Deep'] },
+      { name: 'Torn, Burnt Book', source: 'Lord Nagafen, Talendor or Severilous - Fiery Avenger', zones: ["Nagafen's Lair", 'Skyfire Mountains', 'The Emerald Jungle'] },
       { name: '1,000pp', source: 'For the Book of Scale, Rineval Talyas, North Qeynos', zones: [], kind: 'task' },
       { name: "Miragul's Phylactery", source: "Oracle of K`Arnon (~2h)", zones: ['Ocean of Tears'] },
       { name: "Miragul's Head", source: 'Miragul, via the Lich of Miragul', zones: ['Everfrost Peaks'] },
@@ -259,11 +273,11 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       { name: 'Plane of Sky keys', source: "Island 4 key and Efreeti's Key from the Key Master", zones: ['Plane of Sky'], kind: 'task' },
       { name: '500pp', source: 'Straight to Dason Goldblade (EQL removed Dirkog Steelhand)', zones: [], kind: 'task' },
       { name: 'Ally with Deepwater Knights', source: 'Warmly at least; Atdehim Sqonci in Paineel gives +1000', zones: [], kind: 'task' },
-      { name: 'Tainted Darksteel Breastplate', source: 'Thought destroyer', zones: ['Plane of Hate'] },
-      { name: 'Tainted Darksteel Sword', source: 'Keeper of the Tombs', zones: ['The Hole'] },
-      { name: 'Tainted Darksteel Shield', source: 'Kirak Vil', zones: ['Nektulos Forest'] }
+      { name: 'Tainted Darksteel Breastplate', source: 'Thought destroyer - Fiery Defender', zones: ['Plane of Hate'] },
+      { name: 'Tainted Darksteel Sword', source: 'Keeper of the Tombs - Fiery Defender', zones: ['The Hole'] },
+      { name: 'Tainted Darksteel Shield', source: 'Kirak Vil - Fiery Defender', zones: ['Nektulos Forest'] }
     ],
-    notes: ['Everything here is classic: Fiery Avenger and Fiery Defender can both be finished now.']
+    notes: ['Three quests in a row: SoulFire, then Fiery Avenger (with Ghoulbane), then Fiery Defender. Everything here is classic.']
   },
   {
     cls: 'RNG',

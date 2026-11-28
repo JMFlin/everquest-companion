@@ -18,8 +18,11 @@ import mobsJson from '../src/renderer/src/data/eqlegends/mobs.json' with { type:
 
 const CACHE = join(import.meta.dirname, 'sources', 'cache', 'quests')
 
-/** Each class epic's cached page and the heading of its checklist section. */
-const PAGES: readonly (readonly [ClassAbbr, number, string])[] = [
+/**
+ * Each class epic's cached pages and the heading of each checklist section. A class with several
+ * pages (the Paladin's three quests) names each, and that name heads its steps.
+ */
+const PAGES: readonly (readonly [ClassAbbr, number, string, string?])[] = [
   ['BRD', 15165, 'Checklist'],
   ['CLR', 15166, 'Checklist'],
   ['DRU', 15164, 'Checklist'],
@@ -27,7 +30,9 @@ const PAGES: readonly (readonly [ClassAbbr, number, string])[] = [
   ['MAG', 15194, 'Checklist'],
   ['MNK', 15741, 'Short Walkthrough/Checklist'],
   ['NEC', 15171, 'Checklist'],
-  ['PAL', 15195, 'Checklist'],
+  ['PAL', 15206, 'Checklist', 'SoulFire'],
+  ['PAL', 15209, 'Checklist', 'Fiery Avenger'],
+  ['PAL', 15195, 'Checklist', 'Fiery Defender'],
   ['RNG', 15200, 'Checklist'],
   ['ROG', 15202, 'High-level Checklist'],
   ['SHD', 56658, 'Checklist'],
@@ -55,7 +60,9 @@ const kunarkWords: RegExp[] = [
 
 function plain(wiki: string): string {
   return wiki
-    .replace(LINK, (_m, target: string, label?: string) => label ?? target)
+    // `[Name]]` is a link with its first bracket missing; `[[:Page]]` links without embedding it.
+    .replace(/(^|[^[])\[([^\][]+)\]\]/g, '$1[[$2]]')
+    .replace(LINK, (_m, target: string, label?: string) => (label ?? target).replace(/^:/, ''))
     .replace(/\{\{[^}]*\}\}/g, '')
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<[^>]+>/g, '')
@@ -86,20 +93,20 @@ function lootOf(raw: string): string | undefined {
 /** The checklist lines of one page: from its heading to `{{End}}` or the next walkthrough heading. */
 function section(page: string, heading: string): string[] {
   const lines = page.split(/\r?\n/)
-  const start = lines.findIndex((l) => l.trim() === `== ${heading} ==`)
+  const start = lines.findIndex((l) => l.trim().replace(/^==\s*|\s*==$/g, '') === heading)
   if (start < 0) throw new Error(`no "${heading}" section`)
   const out: string[] = []
   for (const line of lines.slice(start + 1)) {
-    if (line.includes('{{End}}') || SECTION_END.test(line.trim())) break
+    if (/\{\{end\}\}/i.test(line) || SECTION_END.test(line.trim())) break
     out.push(line)
   }
   return out
 }
 
 /** One page's checklist as steps. */
-export function parseChecklist(lines: readonly string[]): EpicQuestStep[] {
+export function parseChecklist(lines: readonly string[], title: string | null = null): EpicQuestStep[] {
   const steps: EpicQuestStep[] = []
-  let part: string | null = null
+  let part = title
   for (const line of lines) {
     const t = line.trim()
     const heading = /^=+\s*(.*?)\s*=+$/.exec(t)
@@ -108,7 +115,8 @@ export function parseChecklist(lines: readonly string[]): EpicQuestStep[] {
       continue
     }
     const bullet = /^([*:]+)\s*(.*)$/.exec(t)
-    if (bullet) {
+    // An indented line that is all italics is an editor's aside (`: ''See also: ...''`), not a step.
+    if (bullet && !(/^:+$/.test(bullet[1]) && /^''[^']/.test(bullet[2]) && /[^']''$/.test(bullet[2]))) {
       const text = plain(bullet[2])
       if (text === '') continue
       const step: EpicQuestStep = { part, depth: bullet[1].length - 1, text, era: stepEra(bullet[2], text) }
@@ -126,9 +134,9 @@ export function parseChecklist(lines: readonly string[]): EpicQuestStep[] {
 /** Every class epic's steps, read from the committed cache. */
 export function epicQuestSteps(): EpicQuestSteps {
   const out: EpicQuestSteps = {}
-  for (const [cls, id, heading] of PAGES) {
+  for (const [cls, id, heading, title] of PAGES) {
     const page = readFileSync(join(CACHE, `page-${String(id)}.wikitext`), 'utf8')
-    out[cls] = parseChecklist(section(page, heading))
+    out[cls] = [...(out[cls] ?? []), ...parseChecklist(section(page, heading), title ?? null)]
   }
   return out
 }
