@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json' with { type: 'json' }
 import { EPIC_CLASSES, EPIC_PLANS, stepEra, stepId, type EpicStep } from '../src/shared/epics'
 import { zoneEra } from '../src/shared/planner/era'
-import { epicClassRows, stillToFarm } from '../src/renderer/src/features/epics/epicProgress'
+import { epicClassRows, epicZones, inZone, stillToFarm } from '../src/renderer/src/features/epics/epicProgress'
 
 const catalog = itemsJson.items as Record<string, { eraTag?: string } | undefined>
 
@@ -74,4 +74,17 @@ test('optional and Kunark steps neither count toward progress nor appear as stil
 
 test('no classes chosen lists every plan in table order', () => {
   assert.deepEqual(epicClassRows([], {}, new Set()).map((r) => r.plan.cls), EPIC_CLASSES)
+})
+
+test('the zone filter keeps only steps farmed there and drops classes with none', () => {
+  const all = epicClassRows([], {}, new Set())
+  const zones = epicZones(all)
+  assert.ok(zones.includes('Permafrost Keep') && zones.includes('Lower Guk'))
+  assert.deepEqual(zones, [...zones].sort((a, b) => a.localeCompare(b)))
+  assert.equal(new Set(zones).size, zones.length)
+  const guk = inZone(all, 'Lower Guk')
+  assert.ok(guk.length > 0 && guk.length < all.length)
+  for (const r of guk) for (const s of r.steps) assert.ok(s.step.zones.includes('Lower Guk'), s.id)
+  assert.ok(guk.some((r) => r.plan.cls === 'MNK' && r.steps.some((s) => s.step.name === 'The Idol')))
+  assert.deepEqual(inZone(all, null), all)
 })
