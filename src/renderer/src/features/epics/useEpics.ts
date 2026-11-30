@@ -1,7 +1,7 @@
-// useEpics — the chosen classes, the hand ticks and the hide toggle, for the Epics tab and
+// useEpics — the chosen classes, the hand ticks, the hide toggle and the zone filter, for the Epics tab and
 // overlay alike.
 //
-// All three are localStorage keys, so the tab and the overlay (separate windows, same origin) stay in
+// All four are localStorage keys, so the tab and the overlay (separate windows, same origin) stay in
 // step: a `storage` event fires in the other window on every change. A stored value that no longer
 // parses reads as empty rather than throwing. Held counts are the loot log's (the same fold the Sky
 // tab uses); the caller passes the loot history its window can read.
@@ -16,6 +16,7 @@ import { epicClassRows, type EpicClassRow } from './epicProgress'
 const CLASSES_KEY = 'epics.classes'
 const TICKED_KEY = 'epics.ticked'
 const HIDE_DONE_KEY = 'epics.hideDone'
+const ZONE_KEY = 'epics.zone'
 
 function readList(key: string): string[] {
   try {
@@ -53,6 +54,11 @@ function useStored<T>(key: string, read: () => T, write: (v: T) => string): [T, 
 const readTicked = (): string[] => readList(TICKED_KEY)
 const readHideDone = (): boolean => localStorage.getItem(HIDE_DONE_KEY) === '1'
 const writeFlag = (v: boolean): string => (v ? '1' : '0')
+function readZone(): string | null {
+  const v = localStorage.getItem(ZONE_KEY)
+  return v === null || v === '' ? null : v
+}
+const writeZone = (v: string | null): string => v ?? ''
 
 export interface EpicsState {
   /** the chosen classes; empty means every class */
@@ -62,6 +68,9 @@ export interface EpicsState {
   toggleTick: (id: string) => void
   hideDone: boolean
   setHideDone: (v: boolean) => void
+  /** the zone the tab narrows farm steps to; null means every zone */
+  zone: string | null
+  setZone: (zone: string | null) => void
   rows: EpicClassRow[]
 }
 
@@ -69,6 +78,7 @@ export function useEpics(loot: readonly LootEvent[]): EpicsState {
   const [classes, setClasses] = useStored<ClassAbbr[]>(CLASSES_KEY, readClasses, JSON.stringify)
   const [tickedList, setTicked] = useStored<string[]>(TICKED_KEY, readTicked, JSON.stringify)
   const [hideDone, setHideDone] = useStored(HIDE_DONE_KEY, readHideDone, writeFlag)
+  const [zone, setZone] = useStored(ZONE_KEY, readZone, writeZone)
 
   const toggleClass = useCallback(
     (cls: ClassAbbr) => setClasses(classes.includes(cls) ? classes.filter((c) => c !== cls) : [...classes, cls]),
@@ -83,5 +93,5 @@ export function useEpics(loot: readonly LootEvent[]): EpicsState {
   const ticked = useMemo(() => new Set(tickedList), [tickedList])
   const rows = useMemo(() => epicClassRows(classes, held, ticked), [classes, held, ticked])
 
-  return { classes, setClasses, toggleClass, toggleTick, hideDone, setHideDone, rows }
+  return { classes, setClasses, toggleClass, toggleTick, hideDone, setHideDone, zone, setZone, rows }
 }

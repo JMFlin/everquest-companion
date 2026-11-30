@@ -4,7 +4,7 @@
  * The table and progress rules are unit-tested (tests/epics.test.mts); this spec pins the chain a
  * real app has: the tab lists every class, a class chip narrows it, a loot line the harness plays
  * into the tailed log marks a drop done, and the overlay follows the tab's class choice and ticks
- * across windows.
+ * across windows, and the zone picker narrows the farm table to what drops there.
  */
 import type { ElectronApplication, Page } from 'playwright-core'
 import { buildIfStale, check, countOf, dumpArtifacts, failures, reportRun, settleCount } from './appHarness.mjs'
@@ -45,6 +45,21 @@ async function stepTab(page: Page, log: FixtureLog): Promise<void> {
   check('a looted Diamond marks the step done', done === 'true', String(done))
 }
 
+async function stepZone(page: Page): Promise<void> {
+  await page.click('[data-testid="epics-class-picker"] >> text=All classes')
+  await settleCount(page, ROWS, 14, { timeoutMs: 10_000 })
+  await page.fill('[data-testid="epics-zone-picker"] input', 'Permafrost Keep')
+  await page.keyboard.press('Enter')
+  const rows = await settle(() => countOf(page, ROWS), (n) => n < 14, { timeoutMs: 10_000 })
+  check('a zone narrows the list to classes farming there', rows > 0 && rows < 14, `${String(rows)} rows`)
+  check('a step from that zone stays', (await countOf(page, '[data-testid="epics-step-WAR:heart of frost"]')) === 1)
+  check('a step from elsewhere is hidden', (await countOf(page, '[data-testid="epics-step-WAR:diamond"]')) === 0)
+  await page.click('[data-testid="epics-zone-picker"] button[aria-label="Clear"]', { force: true })
+  await settle(() => countOf(page, ROWS), (n) => n === 14, { timeoutMs: 10_000 })
+  await page.click('[data-testid="epics-class-WAR"]')
+  await settle(() => countOf(page, ROWS), (n) => n === 1, { timeoutMs: 10_000 })
+}
+
 async function stepOverlay(app: ElectronApplication, page: Page): Promise<void> {
   await page.evaluate(() =>
     (window as unknown as { eq: { toggleOverlay: (k: string) => Promise<boolean> } }).eq.toggleOverlay('epics')
@@ -82,6 +97,7 @@ async function main(): Promise<void> {
     await page.waitForSelector('[data-testid="nav-overview"]', { timeout: 60_000 })
     await answerNotice(page)
     await stepTab(page, log)
+    await stepZone(page)
     await stepOverlay(app, page)
     check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
     if (failures.length) await dumpArtifacts(page, 'epics-FAIL')

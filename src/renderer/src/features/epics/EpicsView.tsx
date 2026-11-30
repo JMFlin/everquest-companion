@@ -8,6 +8,7 @@ import {
   AccordionDetails,
   AccordionSummary,
   Alert,
+  Autocomplete,
   Box,
   Checkbox,
   Chip,
@@ -19,6 +20,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TextField,
   Typography
 } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
@@ -27,7 +29,7 @@ import { classDisplayName } from '@shared/spellLevels'
 import type { View } from '../../appViews'
 import { useLootHistory } from '../loot/useLootHistory'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
-import type { EpicClassRow, EpicQuestRow, EpicStepRow } from './epicProgress'
+import { epicZones, inZone, type EpicClassRow, type EpicQuestRow, type EpicStepRow } from './epicProgress'
 import { useEpics, type EpicsState } from './useEpics'
 
 const ERA_CHIP: Record<EpicEra, { label: string; color: 'success' | 'warning' }> = {
@@ -78,6 +80,23 @@ function ClassPicker({ state }: { state: EpicsState }): JSX.Element {
         />
       ))}
     </Stack>
+  )
+}
+
+/** Narrows the farm tables to one zone, offering every zone the chosen classes farm in. */
+function ZonePicker({ state }: { state: EpicsState }): JSX.Element {
+  const zones = epicZones(state.rows)
+  return (
+    <Autocomplete
+      size="small"
+      autoHighlight
+      sx={{ width: 280 }}
+      options={state.zone === null || zones.includes(state.zone) ? zones : [state.zone, ...zones]}
+      value={state.zone}
+      onChange={(_e, next: string | null) => state.setZone(next)}
+      renderInput={(params) => <TextField {...params} placeholder="All zones" />}
+      data-testid="epics-zone-picker"
+    />
   )
 }
 
@@ -234,6 +253,7 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
 
 export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) => void }): JSX.Element {
   const state = useEpics(useLootHistory())
+  const rows = inZone(state.rows, state.zone)
   return (
     <Stack spacing={2} data-testid="epics-view">
       <Typography variant="h5">Epics</Typography>
@@ -242,12 +262,16 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
         log; tick anything you bought, crafted, handed in or already held.
       </Typography>
       <ClassPicker state={state} />
-      <FormControlLabel
-        control={<Checkbox checked={state.hideDone} onChange={(e) => state.setHideDone(e.target.checked)} data-testid="epics-hide-done" />}
-        label="Hide what I have"
-      />
+      <Stack direction="row" spacing={2} alignItems="center">
+        <ZonePicker state={state} />
+        <FormControlLabel
+          control={<Checkbox checked={state.hideDone} onChange={(e) => state.setHideDone(e.target.checked)} data-testid="epics-hide-done" />}
+          label="Hide what I have"
+        />
+      </Stack>
       <Box>
-        {state.rows.map((row) => (
+        {rows.length === 0 && state.zone !== null && <Typography color="text.secondary">No epic piece for these classes is farmed in {state.zone}.</Typography>}
+        {rows.map((row) => (
           <ClassAccordion key={row.plan.cls} row={row} state={state} onOpenLoot={onOpenLoot} />
         ))}
       </Box>

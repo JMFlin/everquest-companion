@@ -89,3 +89,16 @@ export function epicClassRows(
 export function stillToFarm(row: EpicClassRow): EpicStepRow[] {
   return row.steps.filter((r) => !r.done && counts(r))
 }
+
+/** Every zone a farm step in `rows` names, sorted. */
+export function epicZones(rows: readonly EpicClassRow[]): string[] {
+  return [...new Set(rows.flatMap((r) => r.steps.flatMap((s) => s.step.zones)))].sort((a, b) => a.localeCompare(b))
+}
+
+/** `rows` narrowed to the farm steps found in `zone`; a class with none drops out. Null keeps everything. */
+export function inZone(rows: readonly EpicClassRow[], zone: string | null): EpicClassRow[] {
+  if (zone === null) return [...rows]
+  return rows
+    .map((r) => ({ ...r, steps: r.steps.filter((s) => s.step.zones.includes(zone)) }))
+    .filter((r) => r.steps.length > 0)
+}
