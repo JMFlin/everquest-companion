@@ -1,5 +1,5 @@
 // EpicsOverlay — the Epics tab on top of the game, cut to the zone the log says you are in: every epic
-// piece still to get there for the classes chosen in the tab, and who drops it. Same rows and stored
+// piece still to get there for the classes chosen in the tab (every class when none is), and who drops it. Same rows and stored
 // state as the tab (features/epics/useEpics), plain divs per the overlay bundle's rule. A locked
 // overlay is click-through, so its tick boxes only work unlocked.
 
@@ -39,7 +39,6 @@ function ClassBlock({ row, state }: { row: EpicClassRow; state: EpicsState }): J
 }
 
 function Body({ state, zone }: { state: EpicsState; zone: string | undefined }): JSX.Element {
-  if (state.classes.length === 0) return <Note testId="epics-overlay-empty" text="Pick your classes in the Epics tab." />
   if (zone === undefined) return <Note testId="epics-overlay-no-zone" text="Waiting for a zone line." />
   const rows = leftInCurrentZone(state.rows, zone)
   if (rows.length === 0) return <Note testId="epics-overlay-none-here" text={`Nothing left for your epics in ${zonePlace(zone)}.`} />
