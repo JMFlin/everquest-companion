@@ -122,6 +122,11 @@ async function stepOverlay(app: ElectronApplication, page: Page, log: FixtureLog
     { timeoutMs: 10_000 }
   )
   check('ticking it in the tab removes it from the overlay', gone === 0, String(gone))
+  await page.click('[data-testid="epics-class-picker"] >> text=All classes')
+  const all = await settle(() => countOf(overlay, '[data-testid^="epics-overlay-class-"]'), (n) => n > 1, { timeoutMs: 10_000 })
+  check('with no class chosen the overlay lists every class farming there', all > 1, `${String(all)} classes`)
+  await page.click('[data-testid="epics-class-WAR"]')
+  await settleCount(page, ROWS, 1, { timeoutMs: 10_000 })
 }
 
 async function stepItems(page: Page): Promise<void> {
