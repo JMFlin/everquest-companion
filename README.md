@@ -46,7 +46,8 @@ off logging, the app simply has nothing to show.
   held. Every row is tagged Classic or Kunark by where you farm it; progress counts the Classic ones.
   Each class also lists every step of its epic quest, read from the wiki's checklist and tagged
   Kunark when the step names a Kunark zone; tick them as you go (a "loot X" step ticks itself).
-  Regenerate with `npx tsx scripts/gen-epic-steps.mts`. The Epics
+  Regenerate with `npx tsx scripts/gen-epic-steps.mts`. An Items sub-tab shows one card per class
+  with how many of each needed item you hold. The Epics
   overlay lists what is still to farm for the classes you chose in the tab. Data and sources:
   [`src/shared/epics.ts`](src/shared/epics.ts),
   [`docs/research/epic-prefarm-pre-kunark.md`](docs/research/epic-prefarm-pre-kunark.md).
