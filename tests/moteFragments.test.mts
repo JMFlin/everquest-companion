@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { FRAGMENTS, MOTES, UPGRADE_CURRENCIES, planMotes, type SectionPlan, type UpgradeCurrencyName } from '../src/shared/planner/motes'
 import { MAX_XP, cumXp, stateAt } from '../src/shared/planner/moteXp'
+import { bruteForceGear, cum, replay, toCounts } from './motePlannerFixture.mts'
 
 const major = 'Fragment of Major Potential'
 const greater = 'Fragment of Greater Potential'
@@ -15,9 +16,9 @@ function value(plan: SectionPlan): number {
   }, 0)
 }
 
-test('fragment spell XP and known gear XP remain separate from motes', () => {
+test('fragment spell XP and gear XP follow the wiki Mote Guide', () => {
   assert.deepEqual(FRAGMENTS.map((m) => m.spellXp), [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024])
-  assert.deepEqual(FRAGMENTS.map((m) => m.itemXp), [null, null, null, null, 8, 11, null, null, null, null])
+  assert.deepEqual(FRAGMENTS.map((m) => m.itemXp), [2, 3, 4, 6, 8, 11, 16, 22, 32, 45])
   assert.deepEqual(FRAGMENTS.map((m) => m.itemCap), MOTES.map((m) => m.itemCap))
 })
 
@@ -34,14 +35,16 @@ test('spell shares mote and fragment stock without double spending gear allocati
   assert.equal(value(plan.spell as SectionPlan), 32)
 })
 
-test('unknown fragment gear gains are untouched and still available for spells', () => {
-  const unknown = 'Fragment of Lesser Potential'
-  const gearOnly = planMotes({ [unknown]: 4 }, { gear: { from: 2, to: 3 } })
-  assert.equal(gearOnly.gear?.shortfallXp, 4)
-  assert.equal(gearOnly.remaining[unknown], 4)
-  const spell = planMotes({ [unknown]: 4 }, { spell: { from: 3, to: 4 } })
-  assert.equal(spell.spell?.shortfallXp, 0)
-  assert.equal(spell.remaining[unknown], 3)
+test('every fragment grade levels gear', () => {
+  const lesser = 'Fragment of Lesser Potential'
+  const gear = planMotes({ [lesser]: 4 }, { gear: { from: 2, to: 3 } })
+  assert.equal(gear.gear?.shortfallXp, 0)
+  assert.equal(gear.remaining[lesser], 3)
+  const infinite = 'Fragment of Infinite Potential'
+  const top = planMotes({ [infinite]: 6 }, { gear: { from: 8, to: 9 } })
+  assert.equal(top.gear?.shortfallXp, 0)
+  assert.equal(top.remaining[infinite], 0)
+  assert.equal(top.gear?.overshootXp, 14)
 })
 
 test('max grade and current item cap apply to fragments', () => {
@@ -62,12 +65,46 @@ test('an Infinite fragment cannot pass the maximum XP invariant', () => {
   assert.equal(plan.remaining[infinite], 1)
 })
 
-test('mixed gear stock saves spell value and never condenses fragments', () => {
+test('fragments condense into the next fragment grade to unlock a cap, only when allowed', () => {
+  const held = { 'Fragment of Infinitesimal Potential': 2 }
+  assert.equal(planMotes(held, { gear: { from: 1, to: 2 } }).gear?.shortfallXp, 2)
+  const plan = planMotes(held, { gear: { from: 1, to: 2, condense: true } })
+  assert.equal(plan.gear?.shortfallXp, 0)
+  assert.deepEqual(plan.gear?.steps[0], {
+    kind: 'condense', mote: 'Fragment of Infinitesimal Potential', pairs: 1, into: 'Fragment of Minor Potential'
+  })
+  replay(toCounts(held), plan.gear as SectionPlan, 'gear', { condense: true })
+  assert.equal(plan.remaining['Fragment of Minor Potential'], 0)
+})
+
+test('mixed gear stock saves spell value', () => {
   const plan = planMotes({ [major]: 2, [MOTES[4].name]: 4 }, { gear: { from: 4, to: 5, condense: true } })
   assert.equal(plan.gear?.shortfallXp, 0)
   assert.equal(value(plan.gear as SectionPlan), 64)
-  for (const step of plan.gear?.steps ?? []) {
-    if (step.kind === 'condense') assert.ok(step.mote.startsWith('Mote of '))
+})
+
+test('gear DP over motes and fragments matches exhaustive search on random small pools', () => {
+  let seed = 777
+  const rand = (n: number): number => {
+    seed = (seed * 1103515245 + 12345) % 2 ** 31
+    return seed % n
+  }
+  const pool = [0, 1, 2, 3, 4, 10, 11, 12, 13, 14]
+  for (let trial = 0; trial < 400; trial++) {
+    const held: Partial<Record<UpgradeCurrencyName, number>> = {}
+    for (const i of pool) if (rand(3) === 0) held[UPGRADE_CURRENCIES[i].name] = 1 + rand(2)
+    const from = rand(4)
+    const to = from + 1 + rand(2)
+    const condense = trial % 2 === 0
+    const spares = trial % 3 === 0 ? [rand(2)] : []
+    const plan = planMotes(held, { gear: { from, to, condense, spares } })
+    const got = replay(toCounts(held), plan.gear as SectionPlan, 'gear', { condense, spares })
+    const target = cum(to)
+    assert.deepEqual(
+      [Math.min(got.xp, target), -got.value, -Math.max(0, got.xp - target)],
+      bruteForceGear(toCounts(held), from, to, { condense, spares, level: true }),
+      `trial ${trial}: ${JSON.stringify(held)} ${from}->${to} condense ${condense} spares ${spares}`
+    )
   }
 })
 

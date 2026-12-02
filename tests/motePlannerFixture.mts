@@ -2,19 +2,22 @@
 // tests/motePlanner.test.mts checks every plan against (see that file's header).
 
 import assert from 'node:assert/strict'
-import { MOTES, type MoteName, type SectionPlan, type Step } from '../src/shared/planner/motes'
+import { MOTES, UPGRADE_CURRENCIES, type MoteName, type SectionPlan, type Step, type UpgradeCurrencyName } from '../src/shared/planner/motes'
 
 export const MAX_XP = 1023
 export const NAMES = MOTES.map((m) => m.name)
-export const idx = (name: MoteName): number => NAMES.indexOf(name)
+const CURRENCIES: readonly { name: UpgradeCurrencyName; itemXp: number; itemCap: number; spellXp: number }[] = UPGRADE_CURRENCIES
+export const idx = (name: UpgradeCurrencyName): number => CURRENCIES.findIndex((m) => m.name === name)
+/** The game's condense rule: two of a grade into one of the next, same family, at most Ascendant. */
+const condenseInto = (i: number): number | null => (i % MOTES.length < 8 ? i + 1 : null)
 export const cum = (rank: number): number => 2 ** rank - 1
 const tierOf = (xp: number): number => Math.floor(Math.log2(xp + 1))
 const stateOf = (xp: number): { full: number; fraction: number } => {
   const full = Math.min(10, tierOf(xp))
   return { full, fraction: xp - cum(full) }
 }
-export const spellValue = (counts: number[]): number => counts.reduce((s, c, i) => s + c * MOTES[i].spellXp, 0)
-export const toCounts = (held: Partial<Record<MoteName, number>>): number[] => NAMES.map((n) => held[n] ?? 0)
+export const spellValue = (counts: number[]): number => counts.reduce((s, c, i) => s + c * CURRENCIES[i].spellXp, 0)
+export const toCounts = (held: Partial<Record<UpgradeCurrencyName, number>>): number[] => CURRENCIES.map((m) => held[m.name] ?? 0)
 
 export const OWNER: Partial<Record<MoteName, number>> = {
   'Mote of Infinitesimal Potential': 21,
@@ -39,13 +42,13 @@ function replayLevel(
   const i = idx(step.mote)
   for (let n = 0; n < step.count; n++) {
     assert.ok(counts[i] > 0, `level ${step.mote} overdraws`)
-    assert.ok(tierOf(spareXp[step.spare]) <= MOTES[i].itemCap, `${step.mote} applied to a spare above cap`)
+    assert.ok(tierOf(spareXp[step.spare]) <= CURRENCIES[i].itemCap, `${step.mote} applied to a spare above cap`)
     counts[i]--
-    spareXp[step.spare] += MOTES[i].itemXp
+    spareXp[step.spare] += CURRENCIES[i].itemXp
     assert.ok(tierOf(spareXp[step.spare]) <= 9, 'spare levelled to +10')
   }
   assert.deepEqual(step.after, stateOf(spareXp[step.spare]))
-  return step.count * MOTES[i].spellXp
+  return step.count * CURRENCIES[i].spellXp
 }
 
 /** Executes a section's steps against `counts` (mutated); returns final XP and value spent. */
@@ -82,19 +85,20 @@ export function replay(
     if (step.kind === 'condense') {
       assert.equal(kind, 'gear', 'spells never condense')
       assert.ok(opts.condense, 'condensed without opting in')
-      assert.ok(i + 1 <= idx('Mote of Ascendant Potential'), 'cannot condense into Infinite')
-      assert.equal(step.into, NAMES[i + 1])
+      const into = condenseInto(i)
+      assert.ok(into !== null, 'cannot condense into Infinite')
+      assert.equal(step.into, CURRENCIES[into].name)
       counts[i] -= 2 * step.pairs
       assert.ok(counts[i] >= 0, `condense ${step.mote} overdraws`)
-      counts[i + 1] += step.pairs
+      counts[into] += step.pairs
       continue
     }
     for (let n = 0; n < step.count; n++) {
       assert.ok(counts[i] > 0, `apply ${step.mote} overdraws`)
-      if (kind === 'gear') assert.ok(tierOf(xp) <= MOTES[i].itemCap, `${step.mote} applied above cap`)
+      if (kind === 'gear') assert.ok(tierOf(xp) <= CURRENCIES[i].itemCap, `${step.mote} applied above cap`)
       counts[i]--
-      xp += kind === 'gear' ? MOTES[i].itemXp : MOTES[i].spellXp
-      value += MOTES[i].spellXp
+      xp += kind === 'gear' ? CURRENCIES[i].itemXp : CURRENCIES[i].spellXp
+      value += CURRENCIES[i].spellXp
       assert.ok(xp <= MAX_XP, 'XP past 1023')
     }
     assert.deepEqual(step.after, stateOf(xp))
@@ -144,25 +148,26 @@ export function bruteForceGear(
     for (let i = 0; i < c.length; i++) {
       if (c[i] === 0) continue
       sp.forEach((s, j) => {
-        if (!opts.level || tierOf(s) > MOTES[i].itemCap || tierOf(s + MOTES[i].itemXp) > 9) return
+        if (!opts.level || tierOf(s) > CURRENCIES[i].itemCap || tierOf(s + CURRENCIES[i].itemXp) > 9) return
         const n = [...c]
         n[i]--
         visit(
           n,
           xp,
-          value + MOTES[i].spellXp,
-          sp.map((v, k) => (k === j ? v + MOTES[i].itemXp : v)).sort((a, b) => a - b)
+          value + CURRENCIES[i].spellXp,
+          sp.map((v, k) => (k === j ? v + CURRENCIES[i].itemXp : v)).sort((a, b) => a - b)
         )
       })
-      if (tierOf(xp) <= MOTES[i].itemCap && xp + MOTES[i].itemXp <= MAX_XP) {
+      if (tierOf(xp) <= CURRENCIES[i].itemCap && xp + CURRENCIES[i].itemXp <= MAX_XP) {
         const n = [...c]
         n[i]--
-        visit(n, xp + MOTES[i].itemXp, value + MOTES[i].spellXp, sp)
+        visit(n, xp + CURRENCIES[i].itemXp, value + CURRENCIES[i].spellXp, sp)
       }
-      if (opts.condense && c[i] >= 2 && i + 1 <= idx('Mote of Ascendant Potential')) {
+      const into = condenseInto(i)
+      if (opts.condense && c[i] >= 2 && into !== null) {
         const n = [...c]
         n[i] -= 2
-        n[i + 1]++
+        n[into]++
         visit(n, xp, value, sp)
       }
     }

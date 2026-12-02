@@ -22,7 +22,7 @@ async function plansUseFragments(page: Page, prefix: string): Promise<void> {
   await pick(page, `[data-testid="${prefix}-pick-gear"]`)
   const text = await settle(() => page.locator('body').innerText(), (t) => t.includes('Apply 4× Major fragment'))
   assert.ok(text.includes('Apply 4× Major fragment'), text)
-  assert.ok(text.includes('Other fragment gear XP is unverified'), text)
+  assert.ok(!text.includes('unverified') && !text.includes('not planned'), text)
 }
 
 await buildIfStale()

@@ -13,8 +13,6 @@ export interface RankPick {
 
 export const RANKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
-export const FRAGMENT_NOTE = 'Gear plans use Major and Greater fragments. Other fragment gear XP is unverified. Fragment condensing and Infinite spell fragments are not planned.'
-
 /** First click picks the current rank, the second the goal; a click at or below `from` restarts. */
 function nextPick(pick: RankPick, n: number): RankPick {
   if (pick.pending !== null && n > pick.pending) return { sel: { from: pick.pending, to: n }, pending: null }
@@ -98,9 +96,14 @@ export function pickLabel(pick: RankPick): string {
   return pick.pending !== null ? `from ${pick.pending}, pick goal` : 'pick current rank'
 }
 
+/** The grade alone ("Minor"), for rows and pickers that already say which family they list. */
+export function gradeName(name: UpgradeCurrencyName): string {
+  return name.replace(/^(Mote|Fragment) of /, '').replace(/ Potential$/, '')
+}
+
+/** Grade plus family ("Minor mote", "Minor fragment"), for plan lines that mix both. */
 export function shortMote(name: UpgradeCurrencyName): string {
-  const grade = name.replace(/^(Mote|Fragment) of /, '').replace(/ Potential$/, '')
-  return name.startsWith('Fragment') ? `${grade} fragment` : grade
+  return `${gradeName(name)} ${name.startsWith('Fragment') ? 'fragment' : 'mote'}`
 }
 
 /** A step's line inside its group; a spare's steps carry no spare label, their group header does. */
