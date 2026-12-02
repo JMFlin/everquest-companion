@@ -5,7 +5,8 @@
  * real app has: the tab lists every class, a class chip narrows it, a loot line the harness plays
  * into the tailed log marks a drop done, the zone picker narrows the farm table to what drops there,
  * an item the character's advanced loot filter sells is flagged red, and the overlay follows the
- * zone line the log prints, the tab's class choice and its ticks.
+ * zone line the log prints, the tab's class choice and its ticks. The Items pane counts each class's pieces
+ * and survives a trip to another tab.
  */
 import { mkdirSync, writeFileSync } from 'fs'
 import { basename, join } from 'path'
@@ -105,6 +106,20 @@ async function stepOverlay(app: ElectronApplication, page: Page, log: FixtureLog
   check('ticking it in the tab removes it from the overlay', gone === 0, String(gone))
 }
 
+async function stepItems(page: Page): Promise<void> {
+  await page.click('[data-testid="epics-pane-items"]')
+  await settleCount(page, '[data-testid="epics-items-WAR"]', 1, { timeoutMs: 10_000 })
+  const have = (await page.textContent('[data-testid="epics-item-WAR:diamond"] td:nth-child(2)')) ?? ''
+  check('the Items pane counts the looted Diamond', have === '1', have)
+  const caption = (await page.textContent('[data-testid="epics-items-count-WAR"]')) ?? ''
+  check('the class card counts items held', /^\d+\/\d+ items$/.test(caption), caption)
+  await page.click('[data-testid="nav-overview"]')
+  await settleGone(page, '[data-testid="epics-view"]', { timeoutMs: 10_000 })
+  await page.click('[data-testid="nav-epics"]')
+  const kept = await settleCount(page, '[data-testid="epics-items"]', 1, { timeoutMs: 10_000 })
+  check('the Items pane is still chosen after a tab switch', kept === 1, String(kept))
+}
+
 async function main(): Promise<void> {
   buildIfStale()
   const log = stageFixture('e2e-planner.log')
@@ -122,6 +137,7 @@ async function main(): Promise<void> {
     await stepTab(page, log)
     await stepZone(page)
     await stepOverlay(app, page, log)
+    await stepItems(page)
     check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
     if (failures.length) await dumpArtifacts(page, 'epics-FAIL')
   } finally {

@@ -15,11 +15,13 @@ import {
   FormControlLabel,
   LinearProgress,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Typography
 } from '@mui/material'
@@ -32,6 +34,7 @@ import { useLootHistory } from '../loot/useLootHistory'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
 import { epicZones, inZone, type EpicClassRow, type EpicQuestRow, type EpicStepRow } from './epicProgress'
 import { useEpics, type EpicsState } from './useEpics'
+import { EpicItems } from './EpicItems'
 
 const ERA_CHIP: Record<EpicEra, { label: string; color: 'success' | 'warning' }> = {
   classic: { label: 'Classic', color: 'success' },
@@ -278,10 +281,24 @@ function ClassAccordion({ row, state, filter, onOpenLoot }: ClassAccordionProps)
   )
 }
 
+type EpicsPane = 'steps' | 'items'
+const PANE_KEY = 'epics.pane'
+
+/** The Steps/Items choice, kept in localStorage because the view unmounts on every tab switch. */
+function usePane(): [EpicsPane, (p: EpicsPane) => void] {
+  const [pane, setPane] = useState<EpicsPane>(() => (localStorage.getItem(PANE_KEY) === 'items' ? 'items' : 'steps'))
+  const set = (p: EpicsPane): void => {
+    localStorage.setItem(PANE_KEY, p)
+    setPane(p)
+  }
+  return [pane, set]
+}
+
 export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) => void }): JSX.Element {
   const state = useEpics(useLootHistory())
   const rows = inZone(state.rows, state.zone)
   const filter = useLootFilter()
+  const [pane, setPane] = usePane()
   return (
     <Stack spacing={2} data-testid="epics-view">
       <Typography variant="h5">Epics</Typography>
@@ -297,12 +314,20 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
           label="Hide what I have"
         />
       </Stack>
-      <Box>
-        {rows.length === 0 && state.zone !== null && <Typography color="text.secondary">No epic piece for these classes is farmed in {state.zone}.</Typography>}
-        {rows.map((row) => (
-          <ClassAccordion key={row.plan.cls} row={row} state={state} filter={filter} onOpenLoot={onOpenLoot} />
-        ))}
-      </Box>
+      <Tabs value={pane} onChange={(_e, v: EpicsPane) => setPane(v)} data-testid="epics-pane-tabs">
+        <Tab value="steps" label="Steps" data-testid="epics-pane-steps" />
+        <Tab value="items" label="Items" data-testid="epics-pane-items" />
+      </Tabs>
+      {rows.length === 0 && state.zone !== null && <Typography color="text.secondary">No epic piece for these classes is farmed in {state.zone}.</Typography>}
+      {pane === 'items' ? (
+        <EpicItems rows={rows} hideDone={state.hideDone} />
+      ) : (
+        <Box>
+          {rows.map((row) => (
+            <ClassAccordion key={row.plan.cls} row={row} state={state} filter={filter} onOpenLoot={onOpenLoot} />
+          ))}
+        </Box>
+      )}
     </Stack>
   )
 }
