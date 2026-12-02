@@ -30,7 +30,7 @@ import { ScanPreview } from './ScanPreview'
 import { GearExtras, ProgressField } from './GearExtras'
 import { heldMotes } from './heldMotes'
 import { useAutoRescan } from './useAutoRescan'
-import { RANKS, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type Planner, type RankPick } from './usePlanner'
+import { RANKS, gradeName, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type Planner, type RankPick } from './usePlanner'
 
 function RankPicker(props: { label: string; pick: RankPick; onPick: (n: number) => void }): JSX.Element {
   return (
@@ -194,7 +194,7 @@ export default function MotesView(): JSX.Element {
             data-testid="motes-max-mote"
           >
             {MOTES.map((m, i) => (
-              <MenuItem key={m.name} value={i}>{shortMote(m.name)}</MenuItem>
+              <MenuItem key={m.name} value={i}>{gradeName(m.name)}</MenuItem>
             ))}
           </TextField>
         </Stack>
@@ -207,7 +207,7 @@ export default function MotesView(): JSX.Element {
             </TableRow>
             {MOTES.map((m, i) => (
               <TableRow key={m.name}>
-                <TableCell>{shortMote(m.name)}</TableCell>
+                <TableCell>{gradeName(m.name)}</TableCell>
                 <TableCell align="right">{held[m.name]}</TableCell>
                 <TableCell align="right" data-testid={`motes-fragments-${i}`}>{held[FRAGMENTS[i].name]}</TableCell>
               </TableRow>

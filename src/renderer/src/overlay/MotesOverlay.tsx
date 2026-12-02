@@ -12,7 +12,7 @@ import type { LootSnap } from '@shared/types'
 import { heldMotes } from '../features/motes/heldMotes'
 import { scanSummary } from '../features/motes/ScanPreview'
 import { useAutoRescan } from '../features/motes/useAutoRescan'
-import { RANKS, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type RankPick } from '../features/motes/usePlanner'
+import { RANKS, gradeName, groupTitle, inPick, outcomeText, pickLabel, stepText, usePlanner, type RankPick } from '../features/motes/usePlanner'
 import { useOverlayChrome } from './useOverlayChrome'
 import { useOverlayModule } from './useOverlayModule'
 import { OverlayHeader } from './OverlayHeader'
@@ -111,7 +111,7 @@ function MaxMote(props: { value: number; onChange: (i: number) => void }): JSX.E
       >
         {MOTES.map((m, i) => (
           <option key={m.name} value={i}>
-            {shortMote(m.name)}
+            {gradeName(m.name)}
           </option>
         ))}
       </select>
@@ -238,7 +238,7 @@ export default function MotesOverlay(): JSX.Element {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', columnGap: 12, margin: '6px 0' }}>
           {MOTES.map((m, i) => (
             <div key={m.name} style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>{shortMote(m.name)}</span>
+              <span>{gradeName(m.name)}</span>
               <span>{held[m.name]} motes · <span data-testid={`motes-overlay-fragments-${i}`}>{held[FRAGMENTS[i].name]}</span> fragments</span>
             </div>
           ))}

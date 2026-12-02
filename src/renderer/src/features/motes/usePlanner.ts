@@ -96,9 +96,14 @@ export function pickLabel(pick: RankPick): string {
   return pick.pending !== null ? `from ${pick.pending}, pick goal` : 'pick current rank'
 }
 
+/** The grade alone ("Minor"), for rows and pickers that already say which family they list. */
+export function gradeName(name: UpgradeCurrencyName): string {
+  return name.replace(/^(Mote|Fragment) of /, '').replace(/ Potential$/, '')
+}
+
+/** Grade plus family ("Minor mote", "Minor fragment"), for plan lines that mix both. */
 export function shortMote(name: UpgradeCurrencyName): string {
-  const grade = name.replace(/^(Mote|Fragment) of /, '').replace(/ Potential$/, '')
-  return name.startsWith('Fragment') ? `${grade} fragment` : grade
+  return `${gradeName(name)} ${name.startsWith('Fragment') ? 'fragment' : 'mote'}`
 }
 
 /** A step's line inside its group; a spare's steps carry no spare label, their group header does. */
