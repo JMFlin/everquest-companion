@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json' with { type: 'json' }
 import { EPIC_CLASSES, EPIC_PLANS, stepEra, stepId, type EpicStep } from '../src/shared/epics'
 import { zoneEra } from '../src/shared/planner/era'
-import { epicClassRows, epicZones, inZone, leftInCurrentZone, withItem } from '../src/renderer/src/features/epics/epicProgress'
+import { epicClassRows, type EpicClassRow, epicZones, inZone, inCurrentZone, withItem } from '../src/renderer/src/features/epics/epicProgress'
 
 const catalog = itemsJson.items as Record<string, { eraTag?: string } | undefined>
 
@@ -99,15 +99,17 @@ test('the item search keeps steps whose name contains it, any case, and drops cl
   assert.deepEqual(withItem(all, 'no such item anywhere'), [])
 })
 
-test('the current zone keeps what is left there, folding the raw log name onto the table', () => {
+test('the current zone keeps its pieces, folding the raw log name onto the table', () => {
   const all = epicClassRows([], {}, new Set())
-  const caverns = leftInCurrentZone(all, 'The Permafrost Caverns - Solo 2')
+  const caverns = inCurrentZone(all, 'The Permafrost Caverns - Solo 2', false)
   assert.ok(caverns.some((r) => r.plan.cls === 'WAR' && r.steps.some((s) => s.step.name === 'Heart of Frost')))
   for (const r of caverns) for (const s of r.steps) assert.ok(s.step.zones.includes('Permafrost Keep'), s.id)
-  const guk = leftInCurrentZone(all, 'The Ruins of Old Guk 3 (Awakened)')
+  const guk = inCurrentZone(all, 'The Ruins of Old Guk 3 (Awakened)', false)
   assert.ok(guk.some((r) => r.plan.cls === 'MNK' && r.steps.some((s) => s.step.name === 'The Idol')), 'optional steps stay')
   const done = epicClassRows(['WAR'], {}, new Set(['WAR:heart of frost']))
-  assert.ok(!leftInCurrentZone(done, 'Permafrost Keep').some((r) => r.steps.some((s) => s.step.name === 'Heart of Frost')), 'done steps go')
-  assert.deepEqual(leftInCurrentZone(all, undefined), [])
-  assert.deepEqual(leftInCurrentZone(all, 'Nowhere Known'), [])
+  const frost = (rows: EpicClassRow[]): boolean => rows.some((r) => r.steps.some((s) => s.step.name === 'Heart of Frost'))
+  assert.ok(frost(inCurrentZone(done, 'Permafrost Keep', false)), 'done steps stay by default')
+  assert.ok(!frost(inCurrentZone(done, 'Permafrost Keep', true)), 'done steps go when hidden')
+  assert.deepEqual(inCurrentZone(all, undefined, false), [])
+  assert.deepEqual(inCurrentZone(all, 'Nowhere Known', false), [])
 })

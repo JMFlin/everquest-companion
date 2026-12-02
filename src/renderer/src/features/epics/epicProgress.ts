@@ -109,15 +109,15 @@ export function withItem(rows: readonly EpicClassRow[], query: string): EpicClas
 }
 
 /**
- * What is left for `rows` in the zone the log says you are in: farm steps not done whose zones
- * include it, optional and Kunark ones too (standing there, you can get them). `raw` is
+ * `rows` in the zone the log says you are in: farm steps whose zones include it, optional and
+ * Kunark ones too (standing there, you can get them), done ones only unless `hideDone`. `raw` is
  * `CharacterSnap.zone` as printed, instance and tier included; the zone table folds both sides,
  * so an unknown zone matches nothing. A class with none drops out.
  */
-export function leftInCurrentZone(rows: readonly EpicClassRow[], raw: string | undefined): EpicClassRow[] {
+export function inCurrentZone(rows: readonly EpicClassRow[], raw: string | undefined, hideDone: boolean): EpicClassRow[] {
   const here = zoneEntryFor(raw)
   if (here === null) return []
   return rows
-    .map((r) => ({ ...r, steps: r.steps.filter((s) => !s.done && s.step.zones.some((z) => zoneEntryFor(z) === here)) }))
+    .map((r) => ({ ...r, steps: r.steps.filter((s) => !(hideDone && s.done) && s.step.zones.some((z) => zoneEntryFor(z) === here)) }))
     .filter((r) => r.steps.length > 0)
 }
