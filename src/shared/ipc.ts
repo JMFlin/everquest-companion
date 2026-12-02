@@ -655,6 +655,10 @@ export const IPC = {
   uiLayoutsApply: 'uiLayouts:apply',
   uiLayoutsDelete: 'uiLayouts:delete',
 
+  // ---- advanced loot filters (src/shared/lootFilter.ts, fork) ----
+  // renderer -> main: the active character's LF_<Character>_<server>.ini, parsed. Returns LootFilter.
+  lootFilterGet: 'lootFilter:get',
+
   // ---- map viewer (docs/plans/map-viewer.md §4.2) ----
   // Main owns `fs` and owns effectiveEqRoot(), so main reads and parses `<eqRoot>\maps` and
   // the renderer receives columnar typed arrays (~690 KB worst case, once per zone change).
