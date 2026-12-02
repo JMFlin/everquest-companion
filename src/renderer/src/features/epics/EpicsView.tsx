@@ -33,7 +33,7 @@ import type { View } from '../../appViews'
 import { useProgress } from '../posky/useProgress'
 import { InventorySource } from '../posky/QuestFilterBar'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
-import { epicZones, inZone, type EpicClassRow, type EpicQuestRow, type EpicStepRow } from './epicProgress'
+import { epicZones, inZone, withItem, type EpicClassRow, type EpicQuestRow, type EpicStepRow } from './epicProgress'
 import { useEpics, type EpicsState } from './useEpics'
 import { EpicItems } from './EpicItems'
 
@@ -284,6 +284,17 @@ function ClassAccordion({ row, state, filter, onOpenLoot }: ClassAccordionProps)
 
 type EpicsPane = 'steps' | 'items'
 const PANE_KEY = 'epics.pane'
+const ITEM_KEY = 'epics.item'
+
+/** The item search, kept in localStorage because the view unmounts on every tab switch. */
+function useItemQuery(): [string, (q: string) => void] {
+  const [query, setQuery] = useState(() => localStorage.getItem(ITEM_KEY) ?? '')
+  const set = (q: string): void => {
+    localStorage.setItem(ITEM_KEY, q)
+    setQuery(q)
+  }
+  return [query, set]
+}
 
 /** The Steps/Items choice, kept in localStorage because the view unmounts on every tab switch. */
 function usePane(): [EpicsPane, (p: EpicsPane) => void] {
@@ -298,7 +309,8 @@ function usePane(): [EpicsPane, (p: EpicsPane) => void] {
 export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) => void }): JSX.Element {
   const progress = useProgress()
   const state = useEpics(progress.heldCounts)
-  const rows = inZone(state.rows, state.zone)
+  const [item, setItem] = useItemQuery()
+  const rows = withItem(inZone(state.rows, state.zone), item)
   const filter = useLootFilter()
   const [pane, setPane] = usePane()
   return (
@@ -311,6 +323,14 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
       <ClassPicker state={state} />
       <Stack direction="row" spacing={2} alignItems="center">
         <ZonePicker state={state} />
+        <TextField
+          size="small"
+          sx={{ width: 240 }}
+          placeholder="Search items"
+          value={item}
+          onChange={(e) => setItem(e.target.value)}
+          slotProps={{ htmlInput: { 'data-testid': 'epics-item-search' } }}
+        />
         <FormControlLabel
           control={<Checkbox checked={state.hideDone} onChange={(e) => state.setHideDone(e.target.checked)} data-testid="epics-hide-done" />}
           label="Hide what I have"
@@ -326,7 +346,9 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
         <Tab value="steps" label="Steps" data-testid="epics-pane-steps" />
         <Tab value="items" label="Items" data-testid="epics-pane-items" />
       </Tabs>
-      {rows.length === 0 && state.zone !== null && <Typography color="text.secondary">No epic piece for these classes is farmed in {state.zone}.</Typography>}
+      {rows.length === 0 && (state.zone !== null || item.trim() !== '') && (
+        <Typography color="text.secondary">No epic piece for these classes matches the zone and item search.</Typography>
+      )}
       {pane === 'items' ? (
         <EpicItems rows={rows} hideDone={state.hideDone} />
       ) : (
