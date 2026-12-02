@@ -116,12 +116,20 @@ async function stepOverlay(app: ElectronApplication, page: Page, log: FixtureLog
   const title = (await overlay.textContent('body')) ?? ''
   check('the header names the zone', title.includes('Permafrost Keep'), title.slice(0, 80))
   await page.click('[data-testid="epics-step-WAR:heart of frost"] input[type="checkbox"]')
+  const ticked = await settle(
+    () => overlay.getAttribute('[data-testid="epics-overlay-step-WAR:heart of frost"]', 'data-done').catch(() => null),
+    (v) => v === 'true',
+    { timeoutMs: 10_000 }
+  )
+  check('ticking it in the tab shows it as had in the overlay', ticked === 'true', String(ticked))
+  await page.click('[data-testid="epics-hide-done"]')
   const gone = await settle(
     () => countOf(overlay, '[data-testid="epics-overlay-step-WAR:heart of frost"]'),
     (n) => n === 0,
     { timeoutMs: 10_000 }
   )
-  check('ticking it in the tab removes it from the overlay', gone === 0, String(gone))
+  check('hiding what you have in the tab removes it from the overlay', gone === 0, String(gone))
+  await page.click('[data-testid="epics-hide-done"]')
   await page.click('[data-testid="epics-class-picker"] >> text=All classes')
   const all = await settle(() => countOf(overlay, '[data-testid^="epics-overlay-class-"]'), (n) => n > 1, { timeoutMs: 10_000 })
   check('with no class chosen the overlay lists every class farming there', all > 1, `${String(all)} classes`)
