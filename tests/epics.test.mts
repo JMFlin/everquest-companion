@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json' with { type: 'json' }
 import { EPIC_CLASSES, EPIC_PLANS, stepEra, stepId, type EpicStep } from '../src/shared/epics'
 import { zoneEra } from '../src/shared/planner/era'
-import { epicClassRows, epicZones, inZone, leftInCurrentZone } from '../src/renderer/src/features/epics/epicProgress'
+import { epicClassRows, epicZones, inZone, leftInCurrentZone, withItem } from '../src/renderer/src/features/epics/epicProgress'
 
 const catalog = itemsJson.items as Record<string, { eraTag?: string } | undefined>
 
@@ -87,6 +87,16 @@ test('the zone filter keeps only steps farmed there and drops classes with none'
   for (const r of guk) for (const s of r.steps) assert.ok(s.step.zones.includes('Lower Guk'), s.id)
   assert.ok(guk.some((r) => r.plan.cls === 'MNK' && r.steps.some((s) => s.step.name === 'The Idol')))
   assert.deepEqual(inZone(all, null), all)
+})
+
+test('the item search keeps steps whose name contains it, any case, and drops classes with none', () => {
+  const all = epicClassRows([], {}, new Set())
+  const idol = withItem(all, '  the IDOL ')
+  assert.ok(idol.length > 0 && idol.length < all.length)
+  for (const r of idol) for (const s of r.steps) assert.ok(s.step.name.toLowerCase().includes('the idol'), s.id)
+  assert.ok(idol.some((r) => r.plan.cls === 'MNK'))
+  assert.deepEqual(withItem(all, ' '), all)
+  assert.deepEqual(withItem(all, 'no such item anywhere'), [])
 })
 
 test('the current zone keeps what is left there, folding the raw log name onto the table', () => {

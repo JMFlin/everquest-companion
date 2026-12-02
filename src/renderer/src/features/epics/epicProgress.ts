@@ -99,6 +99,15 @@ export function inZone(rows: readonly EpicClassRow[], zone: string | null): Epic
     .filter((r) => r.steps.length > 0)
 }
 
+/** `rows` narrowed to the farm steps whose name contains `query`, case-insensitive; a class with none drops out. Blank keeps everything. */
+export function withItem(rows: readonly EpicClassRow[], query: string): EpicClassRow[] {
+  const q = query.trim().toLowerCase()
+  if (q === '') return [...rows]
+  return rows
+    .map((r) => ({ ...r, steps: r.steps.filter((s) => s.step.name.toLowerCase().includes(q)) }))
+    .filter((r) => r.steps.length > 0)
+}
+
 /**
  * What is left for `rows` in the zone the log says you are in: farm steps not done whose zones
  * include it, optional and Kunark ones too (standing there, you can get them). `raw` is

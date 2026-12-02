@@ -3,7 +3,7 @@
  *
  * The table and progress rules are unit-tested (tests/epics.test.mts); this spec pins the chain a
  * real app has: the tab lists every class, a class chip narrows it, a loot line the harness plays
- * into the tailed log marks a drop done, the zone picker narrows the farm table to what drops there,
+ * into the tailed log marks a drop done, the zone picker narrows the farm table to what drops there, the item search to the pieces it names,
  * an item the character's advanced loot filter sells is flagged red, and the overlay follows the
  * zone line the log prints, the tab's class choice and its ticks. The Items pane counts each class's pieces
  * and survives a trip to another tab, and an item only the inventory export holds counts as held,
@@ -84,6 +84,13 @@ async function stepZone(page: Page): Promise<void> {
   check('a step from that zone stays', (await countOf(page, '[data-testid="epics-step-WAR:heart of frost"]')) === 1)
   check('a step from elsewhere is hidden', (await countOf(page, '[data-testid="epics-step-WAR:diamond"]')) === 0)
   await page.click('[data-testid="epics-zone-picker"] button[aria-label="Clear"]', { force: true })
+  await settle(() => countOf(page, ROWS), (n) => n === 14, { timeoutMs: 10_000 })
+  await page.fill('[data-testid="epics-item-search"]', 'heart of frost')
+  const found = await settle(() => countOf(page, ROWS), (n) => n < 14, { timeoutMs: 10_000 })
+  check('an item search narrows the list to classes needing it', found > 0 && found < 14, `${String(found)} rows`)
+  check('the searched item stays', (await countOf(page, '[data-testid="epics-step-WAR:heart of frost"]')) === 1)
+  check('other items are hidden', (await countOf(page, '[data-testid="epics-step-WAR:diamond"]')) === 0)
+  await page.fill('[data-testid="epics-item-search"]', '')
   await settle(() => countOf(page, ROWS), (n) => n === 14, { timeoutMs: 10_000 })
   await page.click('[data-testid="epics-class-WAR"]')
   await settle(() => countOf(page, ROWS), (n) => n === 1, { timeoutMs: 10_000 })
