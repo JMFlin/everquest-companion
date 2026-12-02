@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json' with { type: 'json' }
 import { EPIC_CLASSES, EPIC_PLANS, stepEra, stepId, type EpicStep } from '../src/shared/epics'
 import { zoneEra } from '../src/shared/planner/era'
-import { epicClassRows, epicZones, inZone, stillToFarm } from '../src/renderer/src/features/epics/epicProgress'
+import { epicClassRows, epicZones, inZone, leftInCurrentZone } from '../src/renderer/src/features/epics/epicProgress'
 
 const catalog = itemsJson.items as Record<string, { eraTag?: string } | undefined>
 
@@ -63,13 +63,13 @@ test('a step needing several copies waits for all of them', () => {
   assert.equal(shd.steps.find((r) => r.step.name === 'Enchanted Platinum Bar')?.need, 3)
 })
 
-test('optional and Kunark steps neither count toward progress nor appear as still to farm', () => {
+test('optional and Kunark steps do not count toward progress', () => {
   const [mnk] = epicClassRows(['MNK'], {}, new Set())
-  const left = stillToFarm(mnk).map((r) => r.step.name)
-  assert.equal(mnk.countedTotal, left.length)
-  assert.ok(left.includes('Charred Scale'))
-  assert.ok(!left.includes('The Idol'), 'optional')
-  assert.ok(!left.includes('Immortals'), 'Skyfire is Kunark')
+  const counted = mnk.steps.filter((r) => r.step.optional !== true && r.era === 'classic').map((r) => r.step.name)
+  assert.equal(mnk.countedTotal, counted.length)
+  assert.ok(counted.includes('Charred Scale'))
+  assert.ok(!counted.includes('The Idol'), 'optional')
+  assert.ok(!counted.includes('Immortals'), 'Skyfire is Kunark')
 })
 
 test('no classes chosen lists every plan in table order', () => {
@@ -87,4 +87,17 @@ test('the zone filter keeps only steps farmed there and drops classes with none'
   for (const r of guk) for (const s of r.steps) assert.ok(s.step.zones.includes('Lower Guk'), s.id)
   assert.ok(guk.some((r) => r.plan.cls === 'MNK' && r.steps.some((s) => s.step.name === 'The Idol')))
   assert.deepEqual(inZone(all, null), all)
+})
+
+test('the current zone keeps what is left there, folding the raw log name onto the table', () => {
+  const all = epicClassRows([], {}, new Set())
+  const caverns = leftInCurrentZone(all, 'The Permafrost Caverns - Solo 2')
+  assert.ok(caverns.some((r) => r.plan.cls === 'WAR' && r.steps.some((s) => s.step.name === 'Heart of Frost')))
+  for (const r of caverns) for (const s of r.steps) assert.ok(s.step.zones.includes('Permafrost Keep'), s.id)
+  const guk = leftInCurrentZone(all, 'The Ruins of Old Guk 3 (Awakened)')
+  assert.ok(guk.some((r) => r.plan.cls === 'MNK' && r.steps.some((s) => s.step.name === 'The Idol')), 'optional steps stay')
+  const done = epicClassRows(['WAR'], {}, new Set(['WAR:heart of frost']))
+  assert.ok(!leftInCurrentZone(done, 'Permafrost Keep').some((r) => r.steps.some((s) => s.step.name === 'Heart of Frost')), 'done steps go')
+  assert.deepEqual(leftInCurrentZone(all, undefined), [])
+  assert.deepEqual(leftInCurrentZone(all, 'Nowhere Known'), [])
 })

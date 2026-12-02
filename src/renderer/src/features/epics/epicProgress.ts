@@ -9,6 +9,7 @@
 import type { ClassAbbr } from '../../../../shared/classCombo'
 import { EPIC_PLANS, stepCountable, stepEra, stepId, type EpicEra, type EpicPlan, type EpicQuestStep, type EpicQuestSteps, type EpicStep } from '../../../../shared/epics'
 import epicStepsJson from '../../../../shared/epicSteps.json'
+import { zoneEntryFor } from '../../../../shared/zones'
 import { itemCountKey } from '../../lib/itemName'
 
 export interface EpicStepRow {
@@ -85,11 +86,6 @@ export function epicClassRows(
   return out
 }
 
-/** What is left to farm now: not done, not optional, not Kunark. */
-export function stillToFarm(row: EpicClassRow): EpicStepRow[] {
-  return row.steps.filter((r) => !r.done && counts(r))
-}
-
 /** Every zone a farm step in `rows` names, sorted. */
 export function epicZones(rows: readonly EpicClassRow[]): string[] {
   return [...new Set(rows.flatMap((r) => r.steps.flatMap((s) => s.step.zones)))].sort((a, b) => a.localeCompare(b))
@@ -100,5 +96,19 @@ export function inZone(rows: readonly EpicClassRow[], zone: string | null): Epic
   if (zone === null) return [...rows]
   return rows
     .map((r) => ({ ...r, steps: r.steps.filter((s) => s.step.zones.includes(zone)) }))
+    .filter((r) => r.steps.length > 0)
+}
+
+/**
+ * What is left for `rows` in the zone the log says you are in: farm steps not done whose zones
+ * include it, optional and Kunark ones too (standing there, you can get them). `raw` is
+ * `CharacterSnap.zone` as printed, instance and tier included; the zone table folds both sides,
+ * so an unknown zone matches nothing. A class with none drops out.
+ */
+export function leftInCurrentZone(rows: readonly EpicClassRow[], raw: string | undefined): EpicClassRow[] {
+  const here = zoneEntryFor(raw)
+  if (here === null) return []
+  return rows
+    .map((r) => ({ ...r, steps: r.steps.filter((s) => !s.done && s.step.zones.some((z) => zoneEntryFor(z) === here)) }))
     .filter((r) => r.steps.length > 0)
 }
