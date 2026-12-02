@@ -54,6 +54,8 @@
     "src/preload/builds.ts",
     // …and `uiLayouts.ts` (saved EverQuest UI layouts), likewise.
     "src/preload/uiLayouts.ts",
+    // …and `lootFilter.ts` (advanced loot filters), likewise.
+    "src/preload/lootFilter.ts",
     // …and `uiScale.ts` (the main window's text size, JOS-123), likewise.
     "src/preload/uiScale.ts",
     // …and `buffTrust.ts` (the buff externals allowlist, JOS-140), likewise.

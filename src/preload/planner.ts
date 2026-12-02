@@ -25,6 +25,7 @@ import type { OwnershipPayload } from '../shared/planner/ownership'
 import type { WishList } from '../shared/planner/wishlist'
 import { buildsBridge } from './builds'
 import { uiLayoutsBridge } from './uiLayouts'
+import { lootFilterBridge } from './lootFilter'
 
 export const plannerApi = {
   // ---- exaltation planner (docs/plans/exaltation-planner.md §4.1, §6) ----
@@ -98,5 +99,7 @@ export const plannerApi = {
   // ---- gear builds (src/shared/builds.ts) — spread here rather than in index.ts for its line ceiling ----
   ...buildsBridge,
   // ---- saved EverQuest UI layouts (src/shared/uiLayouts.ts), same reason ----
-  ...uiLayoutsBridge
+  ...uiLayoutsBridge,
+  // ---- advanced loot filters (src/shared/lootFilter.ts), same reason ----
+  ...lootFilterBridge
 }

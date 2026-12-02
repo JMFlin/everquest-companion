@@ -2,7 +2,7 @@
 // the Sky tab's quests. Rows and stored state come from useEpics (shared with the Epics overlay);
 // the data and its sources live in shared/epics.ts.
 
-import type { JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import {
   Accordion,
   AccordionDetails,
@@ -26,6 +26,7 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { EPIC_CLASSES, type EpicEra, type EpicStepKind } from '@shared/epics'
 import { classDisplayName } from '@shared/spellLevels'
+import { losesItem, type LootFilter } from '@shared/lootFilter'
 import type { View } from '../../appViews'
 import { useLootHistory } from '../loot/useLootHistory'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
@@ -119,6 +120,15 @@ function Progress({ row }: { row: EpicClassRow }): JSX.Element {
   )
 }
 
+/** The active character's advanced loot filters, read once per mount (a tab switch re-reads). */
+function useLootFilter(): LootFilter {
+  const [filter, setFilter] = useState<LootFilter>({})
+  useEffect(() => {
+    void window.eq.getLootFilter().then(setFilter)
+  }, [])
+  return filter
+}
+
 function ItemName({ r, onOpenLoot }: { r: EpicStepRow; onOpenLoot: (item: string) => void }): JSX.Element {
   if (r.step.kind === 'task') return <>{r.step.name}</>
   return (
@@ -132,15 +142,24 @@ function ItemName({ r, onOpenLoot }: { r: EpicStepRow; onOpenLoot: (item: string
   )
 }
 
-function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; onOpenLoot: (item: string) => void }): JSX.Element {
+interface StepRowProps {
+  r: EpicStepRow
+  state: EpicsState
+  filter: LootFilter
+  onOpenLoot: (item: string) => void
+}
+
+function StepRow({ r, state, filter, onOpenLoot }: StepRowProps): JSX.Element {
   const kind = r.step.kind ?? 'drop'
   const era = ERA_CHIP[r.era]
+  const action = r.step.kind === 'task' ? undefined : filter[r.step.name.toLowerCase()]
+  const lost = losesItem(action)
   return (
-    <TableRow data-testid={`epics-step-${r.id}`} data-done={r.done ? 'true' : 'false'}>
+    <TableRow data-testid={`epics-step-${r.id}`} data-done={r.done ? 'true' : 'false'} data-loot-filter={action}>
       <TableCell padding="checkbox">
         <Checkbox size="small" checked={r.ticked} onChange={() => state.toggleTick(r.id)} slotProps={{ input: { 'aria-label': `I have ${r.step.name}` } }} />
       </TableCell>
-      <TableCell sx={{ color: r.done ? 'success.main' : undefined, fontWeight: 600 }}>
+      <TableCell sx={{ color: lost ? 'error.main' : r.done ? 'success.main' : undefined, fontWeight: 600 }}>
         <ItemName r={r} onOpenLoot={onOpenLoot} />
       </TableCell>
       <TableCell>{r.held === null ? (r.need > 1 ? `x${String(r.need)}` : '') : `${String(r.held)}/${String(r.need)}`}</TableCell>
@@ -149,6 +168,7 @@ function StepRow({ r, state, onOpenLoot }: { r: EpicStepRow; state: EpicsState; 
       <TableCell>
         <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
           <Chip size="small" color={era.color} variant="outlined" label={era.label} />
+          {lost && <Chip size="small" color="error" label={`loot filter: ${action}`} />}
           {r.step.optional && <Chip size="small" variant="outlined" label="optional" />}
           {kind !== 'drop' && <Chip size="small" variant="outlined" label={KIND_LABEL[kind]} />}
         </Stack>
@@ -207,7 +227,14 @@ function QuestSteps({ rows, state }: { rows: EpicQuestRow[]; state: EpicsState }
   )
 }
 
-function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: EpicsState; onOpenLoot: (item: string) => void }): JSX.Element {
+interface ClassAccordionProps {
+  row: EpicClassRow
+  state: EpicsState
+  filter: LootFilter
+  onOpenLoot: (item: string) => void
+}
+
+function ClassAccordion({ row, state, filter, onOpenLoot }: ClassAccordionProps): JSX.Element {
   const steps = row.steps.filter((r) => !(state.hideDone && r.done))
   return (
     <Accordion disableGutters data-testid={`epics-class-row-${row.plan.cls}`}>
@@ -240,7 +267,7 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
             </TableHead>
             <TableBody>
               {steps.map((r) => (
-                <StepRow key={r.id} r={r} state={state} onOpenLoot={onOpenLoot} />
+                <StepRow key={r.id} r={r} state={state} filter={filter} onOpenLoot={onOpenLoot} />
               ))}
             </TableBody>
           </Table>
@@ -254,6 +281,7 @@ function ClassAccordion({ row, state, onOpenLoot }: { row: EpicClassRow; state: 
 export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) => void }): JSX.Element {
   const state = useEpics(useLootHistory())
   const rows = inZone(state.rows, state.zone)
+  const filter = useLootFilter()
   return (
     <Stack spacing={2} data-testid="epics-view">
       <Typography variant="h5">Epics</Typography>
@@ -272,7 +300,7 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
       <Box>
         {rows.length === 0 && state.zone !== null && <Typography color="text.secondary">No epic piece for these classes is farmed in {state.zone}.</Typography>}
         {rows.map((row) => (
-          <ClassAccordion key={row.plan.cls} row={row} state={state} onOpenLoot={onOpenLoot} />
+          <ClassAccordion key={row.plan.cls} row={row} state={state} filter={filter} onOpenLoot={onOpenLoot} />
         ))}
       </Box>
     </Stack>

@@ -4,8 +4,11 @@
  * The table and progress rules are unit-tested (tests/epics.test.mts); this spec pins the chain a
  * real app has: the tab lists every class, a class chip narrows it, a loot line the harness plays
  * into the tailed log marks a drop done, the zone picker narrows the farm table to what drops there,
- * and the overlay follows the zone line the log prints, the tab's class choice and its ticks.
+ * an item the character's advanced loot filter sells is flagged red, and the overlay follows the
+ * zone line the log prints, the tab's class choice and its ticks.
  */
+import { mkdirSync, writeFileSync } from 'fs'
+import { basename, join } from 'path'
 import type { ElectronApplication, Page } from 'playwright-core'
 import { buildIfStale, check, countOf, dumpArtifacts, failures, reportRun, settleCount } from './appHarness.mjs'
 import { mainWindow, overlayWindow } from './appWindow.mjs'
@@ -25,7 +28,15 @@ function doneAttr(page: Page, id: string): Promise<string | null> {
   return page.getAttribute(`[data-testid="epics-step-${id}"]`, 'data-done').catch(() => null)
 }
 
+/** Put Diamond on Sell in the tailed character's loot filter file, as the game would write it. */
+function writeLootFilter(log: FixtureLog): void {
+  const character = basename(log.logPath, '.txt').replace(/^eqlog_/, '')
+  mkdirSync(join(log.installDir, 'userdata'), { recursive: true })
+  writeFileSync(join(log.installDir, 'userdata', `LF_${character}.ini`), ['#ITEM_ID^FILTER_ID^ICON_ID^ITEM_NAME', '10037^4^509^Diamond', ''].join('\r\n'))
+}
+
 async function stepTab(page: Page, log: FixtureLog): Promise<void> {
+  writeLootFilter(log)
   await page.click('[data-testid="nav-epics"]', { timeout: 60_000 })
   const all = await settleCount(page, ROWS, 14, { timeoutMs: 20_000 })
   check('with no class chosen the tab lists all fourteen epics', all === 14, `${String(all)} rows`)
@@ -40,6 +51,12 @@ async function stepTab(page: Page, log: FixtureLog): Promise<void> {
   const frost = (await page.textContent('[data-testid="epics-step-WAR:heart of frost"]')) ?? ''
   check('a row names the zone it drops in', frost.includes('Permafrost Keep'), frost.slice(0, 120))
   check('Diamond starts not done', (await doneAttr(page, 'WAR:diamond')) === 'false')
+  const filtered = await settle(
+    () => page.getAttribute('[data-testid="epics-step-WAR:diamond"]', 'data-loot-filter').catch(() => null),
+    (v) => v === 'sell',
+    { timeoutMs: 10_000 }
+  )
+  check('an item the loot filter sells is flagged', filtered === 'sell', String(filtered))
   log.append("--You have looted a Diamond from a goblin warlock's corpse.--")
   const done = await settle(() => doneAttr(page, 'WAR:diamond'), (v) => v === 'true', { timeoutMs: 20_000 })
   check('a looted Diamond marks the step done', done === 'true', String(done))
