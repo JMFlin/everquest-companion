@@ -1,9 +1,9 @@
 // planner/moteGearSearch.ts — which motes go onto a gear piece and onto each spare copy of it.
 //
 // The search behind planGear in motes.ts (see ALLOCATION there): a DP over the pool, the piece
-// and every copy, tier by tier, exact while it stays under KEEP states per step.
+// and every copy, currency by currency, exact while it stays under KEEP states per step.
 
-import { CONDENSE_MAX_INDEX, GEAR_CURRENCIES, MAX_XP, MOTES, UPGRADE_CURRENCIES, cumXp, mergeXp, startXp, stateAt } from './moteXp'
+import { GEAR_CURRENCIES, MAX_XP, MOTES, UPGRADE_CURRENCIES, condensesInto, cumXp, mergeXp, startXp, stateAt } from './moteXp'
 import type { GearSelection } from './motes'
 
 type Op =
@@ -81,49 +81,54 @@ function keepBetter(layer: Map<string, Entry[]>, entry: Entry): void {
 
 /**
  * States kept after each step. Every exhaustive-search test runs below it, where the DP is exact;
- * past it (many copies and a deep pool) the most promising states survive.
+ * past it (several copies and a deep pool) the states holding the most XP survive.
  */
 const KEEP = 300
 
+/** How many units of currency `i` one item can ever take: its cap window, or the 1023 horizon. */
+function applications(i: number): number {
+  const m = UPGRADE_CURRENCIES[i]
+  return Math.min(Math.ceil(cumXp(m.itemCap + 1) / m.itemXp), Math.floor(MAX_XP / m.itemXp))
+}
+
 /**
- * Per tier: how many held motes can ever be used, and how many pairs into the next tier can.
- * One item applies a tier at most min(ceil(capLimit / itemXp), floor(1023 / itemXp)) times (XP
- * only grows, from 0 at best), so `items` of them at most that many times over. An optimum
- * spends held motes before condensed ones, so tier n+1 draws at most max(0, useful(n+1) -
- * held(n+1)) pairs from tier n. Clamping to these bounds changes no optimum.
+ * Per currency: how many held units can ever be used, and how many pairs condensing into the
+ * next grade of its family can. `items` items take a currency at most `items × applications`
+ * times. An optimum spends held units before condensed ones, so grade n+1 draws at most
+ * max(0, useful(n+1) - held(n+1)) pairs from grade n. Clamping to these bounds changes no optimum.
  */
 function usefulBounds(counts: number[], condense: boolean, items: number): { held: number[]; pairs: number[] } {
   const useful: number[] = UPGRADE_CURRENCIES.map(() => 0)
-  const pairs: number[] = MOTES.map(() => 0)
-  for (let i = MOTES.length - 1; i >= 0; i--) {
-    const m = MOTES[i]
-    const applications = items * Math.min(Math.ceil(cumXp(m.itemCap + 1) / m.itemXp), Math.floor(MAX_XP / m.itemXp))
-    pairs[i] = condense && i < CONDENSE_MAX_INDEX ? Math.max(0, useful[i + 1] - counts[i + 1]) : 0
-    useful[i] = applications + 2 * pairs[i]
-  }
-  for (const m of GEAR_CURRENCIES) {
-    if (m.index < MOTES.length) continue
-    useful[m.index] = items * Math.min(Math.ceil(cumXp(m.itemCap + 1) / m.itemXp), Math.floor(MAX_XP / m.itemXp))
+  const pairs: number[] = UPGRADE_CURRENCIES.map(() => 0)
+  for (let i = UPGRADE_CURRENCIES.length - 1; i >= 0; i--) {
+    const into = condensesInto(i)
+    pairs[i] = condense && into !== null ? Math.max(0, useful[into] - counts[into]) : 0
+    useful[i] = items * applications(i) + 2 * pairs[i]
   }
   return { held: counts.map((c, i) => Math.min(c, useful[i])), pairs }
 }
 
-/** The fewest condenses that cover applying `used` per tier out of `counts`, from the top tier down. */
+/** The fewest condenses that cover applying `used` per currency out of `counts`, top grade down. */
 export function fewestPairs(counts: number[], used: number[]): number[] {
-  const pairs: number[] = MOTES.map(() => 0)
-  for (let i = MOTES.length - 1; i > 0; i--) pairs[i - 1] = Math.max(0, used[i] + 2 * pairs[i] - counts[i])
+  const pairs: number[] = UPGRADE_CURRENCIES.map(() => 0)
+  for (let i = UPGRADE_CURRENCIES.length - 1; i >= 0; i--) {
+    const into = condensesInto(i)
+    if (into !== null) pairs[i] = Math.max(0, used[into] + 2 * pairs[into] - counts[into])
+  }
   return pairs
 }
 
-/** Preserve condensed motes while a same-cap fragment stage spends its independent pool. */
+/**
+ * Ends stage `stage`: what it leaves condenses into its family's next grade and waits in `carry`,
+ * while the other family's condensed units become the next stage's pool (the stages alternate
+ * mote, fragment, mote, ...).
+ */
 function advanceCurrency(e: Entry, stage: number, pairs: readonly number[]): Entry {
-  const i = GEAR_CURRENCIES[stage].index
-  const condensed = i < MOTES.length ? Math.min(Math.floor(e.pool / 2), pairs[i]) : e.carry
-  const nextIsFragment = GEAR_CURRENCIES[stage + 1]?.index >= MOTES.length
+  const condensed = Math.min(Math.floor(e.pool / 2), pairs[GEAR_CURRENCIES[stage].index])
   return {
     ...e,
-    pool: nextIsFragment ? 0 : condensed,
-    carry: nextIsFragment ? condensed : 0,
+    pool: e.carry,
+    carry: condensed,
     spares: [...e.spares].sort((a, b) => a - b),
     prevStart: -1,
     prevUsed: 0
@@ -138,49 +143,78 @@ export interface GearDp {
   merged: number[]
 }
 
+type Bounds = ReturnType<typeof usefulBounds>
+
+interface Offer {
+  xp: number
+  cost: number
+  units: number
+}
+
+/** Least fractional value that covers `gap` XP from `offers`, cheapest value per XP first. */
+function fill(offers: Offer[], gap: number): number {
+  let value = 0
+  let rest = gap
+  for (const o of offers.sort((x, y) => x.cost / x.xp - y.cost / y.xp)) {
+    if (rest <= 0) break
+    const xp = Math.min(rest, o.units * o.xp)
+    value += (xp / o.xp) * o.cost
+    rest -= xp
+  }
+  return value
+}
+
+/** XP the state already holds: the piece plus every copy merged at its whole tier, capped at the target. */
+function realized(e: Entry, target: number): number {
+  return Math.min(target, e.piece + e.spares.reduce((n, xp) => n + mergeXp(stateAt(xp).full), 0))
+}
+
 /**
- * The DP over (pool, the piece's XP, every spare copy's XP), tier by tier, the piece then each
- * copy taking the tier in turn. A copy stays below +10, which merges for nothing; every copy may
- * merge at the end. The piece takes no mote once at the target: that only adds value and
- * overshoot. Whatever a tier leaves condenses into the next tier's pool: a condensed mote nobody
- * applies costs nothing, and planGear keeps only the condenses the applied motes need. Pools are
- * clamped to what the rest of the tier can take. Past KEEP states, keeps those that can still
- * reach the most XP, then those with the least value spent plus the least still needed.
+ * Optimistic [reach, value] from `e` at stage `at.t` once slots before `at.slot` (0 the piece, k
+ * the k-th copy) have taken it; `at.fresh`: before that stage starts. A copy at XP x merges for
+ * at most x + 1, every unit still available pours in up to the room the items have now, and the
+ * value is the cheapest fractional fill of what is still missing.
+ */
+function outlook(e: Entry, at: { t: number; slot: number; fresh: boolean }, b: Bounds, target: number): [number, number] {
+  const { t, slot, fresh } = at
+  const have = e.piece + e.spares.reduce((n, xp) => n + xp + 1, 0)
+  const offers: Offer[] = []
+  let reach = have
+  for (let u = t; u < GEAR_CURRENCIES.length && reach < target; u++) {
+    const m = GEAR_CURRENCIES[u]
+    const capLimit = cumXp(m.itemCap + 1)
+    const now = u === t && !fresh
+    const into = m.index % MOTES.length > 0 ? b.pairs[m.index - 1] : 0
+    const own = now ? e.pool : b.held[m.index] + into + (u === t ? e.pool : 0)
+    let fits = !now || slot === 0 ? room(e.piece, Math.min(capLimit, target), MAX_XP, m.itemXp) : 0
+    for (let k = now ? Math.max(0, slot - 1) : 0; k < e.spares.length; k++) fits += room(e.spares[k], capLimit, MAX_XP - 1, m.itemXp)
+    const units = Math.min(own, fits)
+    if (units === 0) continue
+    offers.push({ xp: m.itemXp, cost: m.spellXp, units })
+    reach += units * m.itemXp
+  }
+  const reached = Math.min(reach, target)
+  return [reached, e.node.value + fill(offers, reached - have)]
+}
+
+/**
+ * The DP over (pool, the piece's XP, every spare copy's XP), currency by currency, the piece then
+ * each copy taking it in turn. A copy stays below +10, which merges for nothing; every copy may
+ * merge at the end. The piece takes no unit once at the target: that only adds value and
+ * overshoot. Whatever a currency leaves condenses into its family's next grade: a condensed unit
+ * nobody applies costs nothing, and planGear keeps only the condenses the applied units need.
+ * Pools are clamped to what the rest of the currency's slots can take. Past KEEP states a step
+ * keeps those holding the most XP already (whole tiers only, for copies), then those with the
+ * best outlook.
  */
 export function gearDp(counts: number[], sel: GearSelection, spares: readonly number[]): GearDp {
   const target = cumXp(sel.to)
-  const bounds = usefulBounds(counts, sel.condense ?? false, 1 + spares.length)
-  /**
-   * [most XP still reachable (capped at the target), least value to get there] from a state in
-   * tier `t` whose slots before `slot` (0 the piece, k the k-th copy) have taken it; `fresh`:
-   * before tier t starts. Copies count only their whole tiers, so XP stranded part-way through
-   * one ranks as spent. Later motes pour in the rest, cheapest first and fractionally, each tier
-   * at most as many as are held (or condensed into it) and as fit the room the slots have now.
-   */
-  const promise = (t: number, slot: number, fresh: boolean, e: Entry): [number, number] => {
-    let gap = target - e.piece - e.spares.reduce((n, xp) => n + mergeXp(stateAt(xp).full), 0)
-    let value = e.node.value
-    for (let u = t; u < GEAR_CURRENCIES.length && gap > 0; u++) {
-      const m = GEAR_CURRENCIES[u]
-      const i = m.index
-      const capLimit = cumXp(m.itemCap + 1)
-      const own =
-        u > t || fresh ? bounds.held[i] + (i > 0 && i < MOTES.length ? 2 * bounds.pairs[i - 1] : 0) + (u === t ? e.pool : 0) : e.pool
-      const from = u > t || fresh ? 0 : slot
-      let fits = from === 0 ? room(e.piece, Math.min(capLimit, target), MAX_XP, m.itemXp) : 0
-      for (let k = Math.max(0, from - 1); k < e.spares.length; k++)
-        fits += room(e.spares[k], capLimit, MAX_XP - 1, m.itemXp)
-      const xp = Math.min(gap, Math.min(own, fits) * m.itemXp)
-      value += (xp / m.itemXp) * m.spellXp
-      gap -= xp
-    }
-    return [target - Math.max(0, gap), value]
-  }
+  const b = usefulBounds(counts, sel.condense ?? false, 1 + spares.length)
   const prune = (layer: Map<string, Entry[]>, t: number, slot: number, fresh = false): Map<string, Entry[]> => {
     const all = [...layer.values()].flat()
     if (all.length <= KEEP) return layer
-    const scored = all.map((e) => ({ e, p: promise(t, slot, fresh, e) }))
-    scored.sort((a, b) => b.p[0] - a.p[0] || a.p[1] - b.p[1])
+    const scored = all.map((e) => ({ e, now: realized(e, target), p: outlook(e, { t, slot, fresh }, b, target) }))
+    scored.sort((x, y) => y.now - x.now || y.p[0] - x.p[0] || x.p[1] - y.p[1])
     const kept = new Map<string, Entry[]>()
     for (const { e } of scored.slice(0, KEEP)) keepBetter(kept, e)
     return kept
@@ -188,7 +222,7 @@ export function gearDp(counts: number[], sel: GearSelection, spares: readonly nu
 
   let layer = new Map<string, Entry[]>()
   const start = { value: 0, tierCost: 0, spareXp: 0, from: null }
-  const sorted = spares.map(cumXp).sort((a, b) => a - b)
+  const sorted = spares.map(cumXp).sort((x, y) => x - y)
   keepBetter(layer, {
     pool: 0,
     carry: 0,
@@ -201,12 +235,12 @@ export function gearDp(counts: number[], sel: GearSelection, spares: readonly nu
   GEAR_CURRENCIES.forEach((mote, stage) => {
     const i = mote.index
     const capLimit = cumXp(mote.itemCap + 1)
-    const condensing = i < MOTES.length ? 2 * bounds.pairs[i] : 0
+    const condensing = 2 * b.pairs[i]
     const spareRoom = (xp: number): number => room(xp, capLimit, MAX_XP - 1, mote.itemXp)
     let next = new Map<string, Entry[]>()
     for (const e of [...layer.values()].flat()) {
       const later = e.spares.reduce((n, xp) => n + spareRoom(xp), condensing)
-      const pool = e.pool + bounds.held[i]
+      const pool = e.pool + b.held[i]
       for (let u = 0; u <= Math.min(pool, room(e.piece, Math.min(capLimit, target), MAX_XP, mote.itemXp)); u++) {
         const op: Op = { kind: 'apply', mote: i, count: u }
         const node = u === 0 ? e.node : extend(e.node, op, spent(i, u))
@@ -245,7 +279,7 @@ export function gearDp(counts: number[], sel: GearSelection, spares: readonly nu
     }
     next = new Map()
     for (const e of [...layer.values()].flat()) {
-      keepBetter(next, advanceCurrency(e, stage, bounds.pairs))
+      keepBetter(next, advanceCurrency(e, stage, b.pairs))
     }
     layer = prune(next, stage + 1, 0, true)
   })
@@ -254,7 +288,7 @@ export function gearDp(counts: number[], sel: GearSelection, spares: readonly nu
 }
 
 /**
- * After Infinite (never condensed) the pool is 0. Each copy then merges in for its tier's XP or
+ * After the last currency the pool is spent. Each copy then merges in for its tier's XP or
  * stays a copy; merging any earlier would only raise the piece past caps. Returns the best end.
  */
 function cheapestMerge(entries: Entry[], target: number): DpNode {

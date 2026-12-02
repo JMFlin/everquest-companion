@@ -28,27 +28,31 @@ export type MoteName = (typeof MOTES)[number]['name']
 export type FragmentName = MoteName extends `Mote of ${infer Grade}` ? `Fragment of ${Grade}` : never
 export type UpgradeCurrencyName = MoteName | FragmentName
 
-// https://eqlwiki.com/Mote_Guide#Fragments_of_Potential_Tiers lists only Major/Greater item XP.
-export const FRAGMENTS = MOTES.map((m) => ({
+/** Fragment item XP per grade (eqlwiki Mote_Guide, Fragments of Potential Tiers). */
+const FRAGMENT_ITEM_XP = [2, 3, 4, 6, 8, 11, 16, 22, 32, 45] as const
+
+export const FRAGMENTS = MOTES.map((m, i) => ({
   name: m.name.replace(/^Mote of /, 'Fragment of ') as FragmentName,
-  itemXp: m.itemCap === 4 ? 8 : m.itemCap === 5 ? 11 : null,
+  itemXp: FRAGMENT_ITEM_XP[i],
   itemCap: m.itemCap,
   spellXp: m.spellXp * 2
 }))
 
 export const UPGRADE_CURRENCIES = [...MOTES, ...FRAGMENTS]
 
-/** Gear currencies in cap order; unknown fragment item XP cannot enter the search. */
-export const GEAR_CURRENCIES = MOTES.flatMap((m, i) => {
-  const fragment = FRAGMENTS[i]
-  return [
-    { ...m, index: i },
-    ...(fragment.itemXp === null ? [] : [{ ...fragment, itemXp: fragment.itemXp, index: MOTES.length + i }])
-  ]
-})
+/** Every currency in the order gear applies them: by cap, each mote before its fragment. */
+export const GEAR_CURRENCIES = MOTES.flatMap((m, i) => [
+  { ...m, index: i },
+  { ...FRAGMENTS[i], index: MOTES.length + i }
+])
 
-/** Highest tier index condensing may produce (Ascendant). */
+/** Highest grade (index into MOTES) condensing may produce: Ascendant, for motes and fragments alike. */
 export const CONDENSE_MAX_INDEX = 8
+
+/** The currency two of `i` condense into (same family, next grade), or null past Grand. */
+export function condensesInto(i: number): number | null {
+  return i % MOTES.length < CONDENSE_MAX_INDEX ? i + 1 : null
+}
 
 /** XP a spare copy at `tier` merges in for. */
 export function mergeXp(tier: number): number {

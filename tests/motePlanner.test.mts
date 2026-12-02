@@ -66,6 +66,15 @@ test('spell finishes with the smallest single overshooting mote', () => {
   assert.equal(spell.overshootXp, 25)
 })
 
+test('spell takes the least XP that reaches the goal, not a greedy fill plus a finisher', () => {
+  // 3 XP needed: a Minor (2) then a Lesser (4) spends 6; the Lesser alone spends 4.
+  const held = { 'Mote of Minor Potential': 1, 'Mote of Lesser Potential': 1 }
+  const plan = planMotes(held, { spell: { from: 0, to: 2 } })
+  assert.equal(plan.spell?.overshootXp, 1)
+  assert.equal(plan.remaining['Mote of Minor Potential'], 1)
+  assert.equal(plan.remaining['Mote of Lesser Potential'], 0)
+})
+
 test('spell never passes 1023, even to finish', () => {
   const held = {
     'Mote of Infinite Potential': 2,
@@ -364,10 +373,12 @@ test('several spares stay fast', () => {
     gear: { from: 0, to: 10, spares: [0, 0, 3, 5], condense: true }
   })
   assert.ok(performance.now() - t0 < 2000)
-  replay(toCounts(OWNER), plan.gear as SectionPlan, 'gear', {
+  const got = replay(toCounts(OWNER), plan.gear as SectionPlan, 'gear', {
     spares: [0, 0, 3, 5],
     condense: true
   })
+  // The search once kept states by optimistic outlook alone and stopped at 151 XP here.
+  assert.ok(got.xp >= 240, `reached ${got.xp}`)
 })
 
 test('maxMote keeps every held mote above it out of the plan and in remaining', () => {

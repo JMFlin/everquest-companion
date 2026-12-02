@@ -12,7 +12,7 @@ import type { LootSnap } from '@shared/types'
 import { heldMotes } from '../features/motes/heldMotes'
 import { scanSummary } from '../features/motes/ScanPreview'
 import { useAutoRescan } from '../features/motes/useAutoRescan'
-import { FRAGMENT_NOTE, RANKS, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type RankPick } from '../features/motes/usePlanner'
+import { RANKS, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type RankPick } from '../features/motes/usePlanner'
 import { useOverlayChrome } from './useOverlayChrome'
 import { useOverlayModule } from './useOverlayModule'
 import { OverlayHeader } from './OverlayHeader'
@@ -243,7 +243,6 @@ export default function MotesOverlay(): JSX.Element {
             </div>
           ))}
         </div>
-        <div style={{ color: DIM, marginBottom: 6 }}>{FRAGMENT_NOTE}</div>
         <Picker label="Spell" pick={p.spell} onPick={p.pickSpell} />
         {p.spell.sel && (
           <div style={{ paddingLeft: 38 }}>

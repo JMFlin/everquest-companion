@@ -30,7 +30,7 @@ import { ScanPreview } from './ScanPreview'
 import { GearExtras, ProgressField } from './GearExtras'
 import { heldMotes } from './heldMotes'
 import { useAutoRescan } from './useAutoRescan'
-import { FRAGMENT_NOTE, RANKS, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type Planner, type RankPick } from './usePlanner'
+import { RANKS, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type Planner, type RankPick } from './usePlanner'
 
 function RankPicker(props: { label: string; pick: RankPick; onPick: (n: number) => void }): JSX.Element {
   return (
@@ -200,7 +200,6 @@ export default function MotesView(): JSX.Element {
         </Stack>
         {scan && <ScanPreview result={scan} onClose={() => setScan(null)} />}
         <Alert severity="info" sx={{ my: 1 }}>The log never says which mote or fragment went into an upgrade. Rescan after upgrading.</Alert>
-        <Typography variant="body2" color="text.secondary">{FRAGMENT_NOTE}</Typography>
         <Table size="small" sx={{ width: 'auto' }}>
           <TableBody>
             <TableRow>

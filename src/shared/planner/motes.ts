@@ -9,34 +9,36 @@
 // - XP overflow carries into the next rank, for spells and gear alike.
 // - Spells: any mote at any rank, worth `spellXp`.
 // - Gear: a mote applies only while the item's CURRENT tier <= `itemCap`, worth `itemXp`.
-// - Fragments share mote caps and give double spell XP. Gear uses only measured Major (8) and
-//   Greater (11) fragment XP; other grades remain unused for gear. Fragments never condense.
+// - Fragments share mote caps and give double spell XP; their gear XP is its own table (2, 3, 4,
+//   6, 8, 11, 16, 22, 32, 45 by grade). An Infinite fragment (1024 spell XP) never fits a spell.
 // - Gear merge: a spare copy of the same item at tier t merges in for 2^t XP (eqlwiki
 //   Item_Upgrade_System, Gear Merge Experience: +0 -> 1 ... +9 -> 512), with no tier cap.
-// - Condense: 2 motes of tier n -> 1 of tier n+1, producing at most Ascendant. Spell value is
-//   conserved by condensing (spellXp doubles per tier); gear XP is lost or kept, never gained —
-//   condensing only ever helps gear by raising the cap. Off unless the gear selection opts in.
+// - Condense: 2 of grade n -> 1 of grade n+1 in the same family (motes into motes, fragments into
+//   fragments), producing at most Ascendant. Spell value is conserved by condensing (spellXp
+//   doubles per grade); gear XP is lost or kept, never gained — condensing only ever helps gear
+//   by raising the cap. Off unless the gear selection opts in.
 // - Mote cap: `maxMote` (an index into MOTES) excludes both currency families above that grade; they
 //   stay in `remaining`. Condensing may still build higher tiers out of the motes below it.
 //
 // ALLOCATION (one shared pool)
-// 1. Gear first (`moteGearSearch.ts`). DP over (pool, the piece's XP, every spare copy's XP) tier
-//    by tier, applying in ascending itemCap order on each item — a lower-cap mote is only harder
+// 1. Gear first (`moteGearSearch.ts`). DP over (pool, the piece's XP, every spare copy's XP)
+//    currency by currency, applying in ascending itemCap order on each item — a lower-cap mote is only harder
 //    to place later, so this order never strands a mote another order could use. Spare copies
 //    take motes before they merge (they open the low-cap windows again), then merge at the end,
 //    where they have no cap to pass. Lexicographic objective: reach `to` (else most XP), then
 //    least spell value consumed, then least overshoot, then lower tiers spent (Σ spellXp²), then
 //    fewest condenses, then least spare-copy XP merged. Counts are first clamped to what can ever
-//    be used (`usefulBounds`). Exact while each step stays under KEEP states; with many copies
-//    past that it keeps the states closest to the goal for the least value.
-// 2. Spell takes what remains: largest-first greedy within the need (powers of two, so the fill is
-//    exact whenever exact is possible), then the smallest single mote that completes the goal
-//    without passing 1023. Never condenses (neutral for spells).
+//    be used (`usefulBounds`). Exact while each step stays under KEEP states; past that (several
+//    copies and a deep pool) it keeps the states already holding the most XP.
+// 2. Spell takes what remains: the least XP that reaches the goal without passing 1023, else the
+//    most XP short of it. Spell XP values are powers of two, so a sum is reachable exactly when
+//    largest-first greedy reaches it, and greedy uses the fewest units. Never condenses: that
+//    keeps value and only removes ways to split it.
 
 import type { ItemUpgradeState } from '../itemUpgrade'
 import { ITEM_MAX_TIER, expToNextTier } from '../itemStats'
 import { fewestPairs, gearDp } from './moteGearSearch'
-import { GEAR_CURRENCIES, MAX_XP, MOTES, UPGRADE_CURRENCIES, SPARE_MAX_TIER, cumXp, mergeXp, startXp, stateAt, type MoteName, type UpgradeCurrencyName } from './moteXp'
+import { GEAR_CURRENCIES, MAX_XP, MOTES, UPGRADE_CURRENCIES, SPARE_MAX_TIER, condensesInto, cumXp, mergeXp, startXp, stateAt, type UpgradeCurrencyName } from './moteXp'
 
 export { MOTES, FRAGMENTS, UPGRADE_CURRENCIES, SPARE_MAX_TIER, mergeXp, type MoteName, type FragmentName, type UpgradeCurrencyName } from './moteXp'
 
@@ -55,7 +57,7 @@ export interface GearSelection extends Selection {
 }
 
 export type Step =
-  | { kind: 'condense'; mote: MoteName; pairs: number; into: MoteName }
+  | { kind: 'condense'; mote: UpgradeCurrencyName; pairs: number; into: UpgradeCurrencyName }
   | { kind: 'apply'; mote: UpgradeCurrencyName; count: number; after: ItemUpgradeState }
   /** Motes onto spare copy `spare` (index into the gear selection's spares, at tier `from`) before it merges. */
   | {
@@ -113,20 +115,17 @@ function validateSpares(spares: readonly number[]): void {
   }
 }
 
-/** Applies `used` per tier out of `counts` (mutated), after the fewest condenses that cover it. */
+/** Applies `used` per currency out of `counts` (mutated), after the fewest condenses that cover it. */
 function spend(steps: Step[], counts: number[], used: number[]): void {
   const pairs = fewestPairs(counts, used)
-  MOTES.forEach((mote, i) => {
-    if (pairs[i] > 0)
-      steps.push({
-        kind: 'condense',
-        mote: mote.name,
-        pairs: pairs[i],
-        into: MOTES[i + 1].name
-      })
-    counts[i] += (i > 0 ? pairs[i - 1] : 0) - 2 * pairs[i] - used[i]
+  UPGRADE_CURRENCIES.forEach((currency, i) => {
+    const into = condensesInto(i)
+    if (into === null || pairs[i] === 0) return
+    steps.push({ kind: 'condense', mote: currency.name, pairs: pairs[i], into: UPGRADE_CURRENCIES[into].name })
+    counts[i] -= 2 * pairs[i]
+    counts[into] += pairs[i]
   })
-  for (let i = MOTES.length; i < counts.length; i++) counts[i] -= used[i]
+  counts.forEach((_, i) => (counts[i] -= used[i]))
 }
 
 /** Spare `j`'s levelling steps from tier `from`; returns the tier it reaches. */
@@ -185,32 +184,46 @@ function planGear(counts: number[], sel: GearSelection): SectionPlan {
   return section(sel, steps, xp, cumXp(sel.to))
 }
 
+/** Units per currency that sum to exactly `xp` (largest first), or null when none do. */
+function exactFill(counts: readonly number[], order: readonly number[], xp: number): number[] | null {
+  const used = counts.map(() => 0)
+  let rest = xp
+  for (const i of [...order].reverse()) {
+    used[i] = Math.min(counts[i], Math.floor(rest / UPGRADE_CURRENCIES[i].spellXp))
+    rest -= used[i] * UPGRADE_CURRENCIES[i].spellXp
+  }
+  return rest === 0 ? used : null
+}
+
 /** Spell plan over `counts` (mutated to what remains). */
 function planSpell(counts: number[], sel: Selection): SectionPlan {
+  const start = startXp(sel)
   const target = cumXp(sel.to)
-  let xp = startXp(sel)
-  const used: number[] = UPGRADE_CURRENCIES.map(() => 0)
-  const order = UPGRADE_CURRENCIES.map((m, i) => i).sort(
+  const order = UPGRADE_CURRENCIES.map((_, i) => i).sort(
     (a, b) => UPGRADE_CURRENCIES[a].spellXp - UPGRADE_CURRENCIES[b].spellXp || a - b
   )
-  for (const i of [...order].reverse()) {
-    used[i] = Math.min(counts[i], Math.floor((target - xp) / UPGRADE_CURRENCIES[i].spellXp))
-    xp += used[i] * UPGRADE_CURRENCIES[i].spellXp
+  // The least sum that reaches the goal, else the most that falls short; 0 always fills.
+  let used: number[] = counts.map(() => 0)
+  let gain = 0
+  for (let xp = target - start; xp <= MAX_XP - start; xp++) {
+    const fill = exactFill(counts, order, xp)
+    if (fill) {
+      used = fill
+      gain = xp
+      break
+    }
   }
-  if (xp < target) {
-    const finisher = order.findIndex(
-      (i) => counts[i] > used[i] && xp + UPGRADE_CURRENCIES[i].spellXp >= target && xp + UPGRADE_CURRENCIES[i].spellXp <= MAX_XP
-    )
-    if (finisher >= 0) {
-      const i = order[finisher]
-      used[i]++
-      xp += UPGRADE_CURRENCIES[i].spellXp
+  for (let xp = target - start - 1; gain === 0 && xp > 0; xp--) {
+    const fill = exactFill(counts, order, xp)
+    if (fill) {
+      used = fill
+      gain = xp
     }
   }
 
   // Listed smallest first, like gear's (whose order the tier caps force); a spell's order is free.
   const steps: Step[] = []
-  let running = startXp(sel)
+  let running = start
   for (const i of order) {
     if (used[i] === 0) continue
     counts[i] -= used[i]
@@ -222,7 +235,7 @@ function planSpell(counts: number[], sel: Selection): SectionPlan {
       after: stateAt(running)
     })
   }
-  return section(sel, steps, xp, target)
+  return section(sel, steps, start + gain, target)
 }
 
 function section(sel: Selection, steps: Step[], xp: number, target: number): SectionPlan {

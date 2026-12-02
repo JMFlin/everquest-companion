@@ -13,8 +13,6 @@ export interface RankPick {
 
 export const RANKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
-export const FRAGMENT_NOTE = 'Gear plans use Major and Greater fragments. Other fragment gear XP is unverified. Fragment condensing and Infinite spell fragments are not planned.'
-
 /** First click picks the current rank, the second the goal; a click at or below `from` restarts. */
 function nextPick(pick: RankPick, n: number): RankPick {
   if (pick.pending !== null && n > pick.pending) return { sel: { from: pick.pending, to: n }, pending: null }
