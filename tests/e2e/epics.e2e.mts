@@ -6,7 +6,8 @@
  * into the tailed log marks a drop done, the zone picker narrows the farm table to what drops there,
  * an item the character's advanced loot filter sells is flagged red, and the overlay follows the
  * zone line the log prints, the tab's class choice and its ticks. The Items pane counts each class's pieces
- * and survives a trip to another tab.
+ * and survives a trip to another tab, and an item only the inventory export holds counts as held,
+ * the way the Sky tab reconciles.
  */
 import { mkdirSync, writeFileSync } from 'fs'
 import { basename, join } from 'path'
@@ -61,6 +62,16 @@ async function stepTab(page: Page, log: FixtureLog): Promise<void> {
   log.append("--You have looted a Diamond from a goblin warlock's corpse.--")
   const done = await settle(() => doneAttr(page, 'WAR:diamond'), (v) => v === 'true', { timeoutMs: 20_000 })
   check('a looted Diamond marks the step done', done === 'true', String(done))
+}
+
+/** Write an `/outputfile inventory` dump holding a Hand of the Maestro, which the log never looted. */
+async function stepInventory(page: Page, log: FixtureLog): Promise<void> {
+  check('Hand of the Maestro starts not done', (await doneAttr(page, 'WAR:hand of the maestro')) === 'false')
+  const character = basename(log.logPath, '.txt').replace(/^eqlog_/, '')
+  const rows = ['Location', 'Name', 'ID', 'Count', 'Slots'].join('\t') + '\r\n' + ['General1', 'Hand of the Maestro', '0', '1', '0'].join('\t') + '\r\n'
+  writeFileSync(join(log.installDir, `${character}-Inventory.txt`), rows)
+  const done = await settle(() => doneAttr(page, 'WAR:hand of the maestro'), (v) => v === 'true', { timeoutMs: 20_000 })
+  check('a Hand of the Maestro only the inventory export holds marks the step done', done === 'true', String(done))
 }
 
 async function stepZone(page: Page): Promise<void> {
@@ -135,6 +146,7 @@ async function main(): Promise<void> {
     await page.waitForSelector('[data-testid="nav-overview"]', { timeout: 60_000 })
     await answerNotice(page)
     await stepTab(page, log)
+    await stepInventory(page, log)
     await stepZone(page)
     await stepOverlay(app, page, log)
     await stepItems(page)

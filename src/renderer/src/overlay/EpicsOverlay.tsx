@@ -3,10 +3,11 @@
 // state as the tab (features/epics/useEpics), plain divs per the overlay bundle's rule. A locked
 // overlay is click-through, so its tick boxes only work unlocked.
 
-import type { JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 import { classDisplayName } from '@shared/spellLevels'
 import type { CharacterSnap, LootSnap } from '@shared/types'
 import { zonePlace } from '@shared/zones'
+import { computeHeldCounts } from '../features/posky/heldCounts'
 import { leftInCurrentZone, type EpicClassRow } from '../features/epics/epicProgress'
 import { useEpics, type EpicsState } from '../features/epics/useEpics'
 import { useOverlayChrome } from './useOverlayChrome'
@@ -55,7 +56,8 @@ function Note({ testId, text }: { testId: string; text: string }): JSX.Element {
 
 export default function EpicsOverlay(): JSX.Element {
   const { locked, bgAlpha, hovering, toggleLock, onEnter, onLeave, dragRegion, noDrag } = useOverlayChrome()
-  const state = useEpics(useOverlayModule<LootSnap>('loot', NO_LOOT))
+  const loot = useOverlayModule<LootSnap>('loot', NO_LOOT)
+  const state = useEpics(useMemo(() => computeHeldCounts(loot), [loot]))
   const zone = useOverlayModule<CharacterSnap>('character', NO_CHARACTER).zone
 
   return (
