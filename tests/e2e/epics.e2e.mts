@@ -3,8 +3,8 @@
  *
  * The table and progress rules are unit-tested (tests/epics.test.mts); this spec pins the chain a
  * real app has: the tab lists every class, a class chip narrows it, a loot line the harness plays
- * into the tailed log marks a drop done, and the overlay follows the tab's class choice and ticks
- * across windows, and the zone picker narrows the farm table to what drops there.
+ * into the tailed log marks a drop done, the zone picker narrows the farm table to what drops there,
+ * and the overlay follows the zone line the log prints, the tab's class choice and its ticks.
  */
 import type { ElectronApplication, Page } from 'playwright-core'
 import { buildIfStale, check, countOf, dumpArtifacts, failures, reportRun, settleCount } from './appHarness.mjs'
@@ -60,7 +60,7 @@ async function stepZone(page: Page): Promise<void> {
   await settle(() => countOf(page, ROWS), (n) => n === 1, { timeoutMs: 10_000 })
 }
 
-async function stepOverlay(app: ElectronApplication, page: Page): Promise<void> {
+async function stepOverlay(app: ElectronApplication, page: Page, log: FixtureLog): Promise<void> {
   await page.evaluate(() =>
     (window as unknown as { eq: { toggleOverlay: (k: string) => Promise<boolean> } }).eq.toggleOverlay('epics')
   )
@@ -69,10 +69,16 @@ async function stepOverlay(app: ElectronApplication, page: Page): Promise<void> 
     check('the epics overlay opens', false)
     return
   }
+  const none = await settleCount(overlay, '[data-testid="epics-overlay-none-here"]', 1, { timeoutMs: 20_000 })
+  check('in a zone with nothing for the epic the overlay says so', none === 1)
+  log.append('You have entered The Permafrost Caverns - Solo 2.')
   const blocks = await settleCount(overlay, '[data-testid^="epics-overlay-class-"]', 1, { timeoutMs: 20_000 })
-  check('the overlay shows the tab’s class', blocks === 1 && (await countOf(overlay, '[data-testid="epics-overlay-class-WAR"]')) === 1)
-  check('a done drop is not listed', (await countOf(overlay, '[data-testid="epics-overlay-step-WAR:diamond"]')) === 0)
-  check('an undone drop is listed', (await countOf(overlay, '[data-testid="epics-overlay-step-WAR:heart of frost"]')) === 1)
+  check('a zone line shows the tab’s class farming there', blocks === 1 && (await countOf(overlay, '[data-testid="epics-overlay-class-WAR"]')) === 1)
+  const frost = (await overlay.textContent('[data-testid="epics-overlay-step-WAR:heart of frost"]').catch(() => null)) ?? ''
+  check('a piece dropping there is listed with who drops it', frost.includes('Heart of Frost') && frost.includes('Goblin wizards'), frost)
+  check('a piece from elsewhere is not listed', (await countOf(overlay, '[data-testid="epics-overlay-step-WAR:diamond"]')) === 0)
+  const title = (await overlay.textContent('body')) ?? ''
+  check('the header names the zone', title.includes('Permafrost Keep'), title.slice(0, 80))
   await page.click('[data-testid="epics-step-WAR:heart of frost"] input[type="checkbox"]')
   const gone = await settle(
     () => countOf(overlay, '[data-testid="epics-overlay-step-WAR:heart of frost"]'),
@@ -98,7 +104,7 @@ async function main(): Promise<void> {
     await answerNotice(page)
     await stepTab(page, log)
     await stepZone(page)
-    await stepOverlay(app, page)
+    await stepOverlay(app, page, log)
     check('no renderer console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '))
     if (failures.length) await dumpArtifacts(page, 'epics-FAIL')
   } finally {
