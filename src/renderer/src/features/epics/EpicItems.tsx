@@ -1,5 +1,5 @@
 // EpicItems — the Epics tab's Items view: one card per class listing every item its epic needs and how
-// many you hold. Same rows as the Steps view (class, zone and hide filters already applied); tasks are
+// many you hold, each with who drops it. Same rows as the Steps view (class, zone and hide filters already applied); tasks are
 // not items and drop out.
 
 import type { JSX } from 'react'
@@ -43,7 +43,14 @@ function ClassCard({ row, hideDone }: { row: EpicClassRow; hideDone: boolean }):
           <TableBody>
             {shown.map((r) => (
               <TableRow key={r.id} data-testid={`epics-item-${r.id}`} data-done={r.done ? 'true' : 'false'}>
-                <TableCell sx={{ color: r.done ? 'success.main' : undefined }}>{r.step.name}</TableCell>
+                <TableCell>
+                  <Typography variant="body2" sx={{ color: r.done ? 'success.main' : undefined }}>
+                    {r.step.name}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" data-testid={`epics-item-source-${r.id}`}>
+                    {r.step.source}
+                  </Typography>
+                </TableCell>
                 <TableCell align="right">{haveText(r)}</TableCell>
                 <TableCell align="right">{r.need}</TableCell>
               </TableRow>
