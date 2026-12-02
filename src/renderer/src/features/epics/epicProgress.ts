@@ -1,9 +1,9 @@
 // epicProgress.ts — the epic pre-farm table joined with what you hold.
 //
-// A step is done when you tick it, or when the loot log counts as many as it needs. Optional steps
+// A step is done when you tick it, or when the held counts reach what it needs. Optional steps
 // and Kunark steps never count against a class's progress: one is a route you may skip, the other
 // cannot be farmed yet. The full quest (the wiki checklist) rides beside it: a quest step is done
-// when ticked, or for a "loot X" step when the loot log holds an X. Pure, so the Epics tab and overlay draw the same numbers; value
+// when ticked, or for a "loot X" step when you hold an X. Pure, so the Epics tab and overlay draw the same numbers; value
 // imports are relative for the node test.
 
 import type { ClassAbbr } from '../../../../shared/classCombo'
@@ -18,7 +18,7 @@ export interface EpicStepRow {
   /** where it can be farmed */
   era: EpicEra
   need: number
-  /** loot-log count; null when the log cannot see this step */
+  /** held count; null when no count can see this step */
   held: number | null
   ticked: boolean
   done: boolean

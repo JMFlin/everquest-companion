@@ -7,7 +7,7 @@ import { Box, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Ty
 import { classDisplayName } from '@shared/spellLevels'
 import type { EpicClassRow, EpicStepRow } from './epicProgress'
 
-/** What the Have column prints: the loot-log count, or for a piece the log cannot see, whether you ticked it. */
+/** What the Have column prints: the held count, or for a piece the log cannot see, whether you ticked it. */
 function haveText(r: EpicStepRow): string {
   if (r.held !== null) return String(r.held)
   return r.ticked ? 'ticked' : '-'

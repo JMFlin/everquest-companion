@@ -263,6 +263,8 @@ export interface UseProgress {
   progress: ProgressState | null
   lootHistory: LootEvent[]
   inventoryRows: InventoryRow[]
+  /** counting key -> held count, reconciled under `countSource` (what the Sky tab counts by) */
+  heldCounts: Record<string, number>
   countSource: CountSource
   setCountSource: (s: CountSource) => void
   reloadInventory: () => Promise<string>
@@ -668,6 +670,7 @@ export function useProgress(opts?: UseProgressOptions): UseProgress {
     progress,
     lootHistory,
     inventoryRows,
+    heldCounts: net,
     countSource,
     setCountSource,
     reloadInventory,

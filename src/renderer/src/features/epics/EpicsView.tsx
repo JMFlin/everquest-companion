@@ -30,7 +30,8 @@ import { EPIC_CLASSES, type EpicEra, type EpicStepKind } from '@shared/epics'
 import { classDisplayName } from '@shared/spellLevels'
 import { losesItem, type LootFilter } from '@shared/lootFilter'
 import type { View } from '../../appViews'
-import { useLootHistory } from '../loot/useLootHistory'
+import { useProgress } from '../posky/useProgress'
+import { InventorySource } from '../posky/QuestFilterBar'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
 import { epicZones, inZone, type EpicClassRow, type EpicQuestRow, type EpicStepRow } from './epicProgress'
 import { useEpics, type EpicsState } from './useEpics'
@@ -295,7 +296,8 @@ function usePane(): [EpicsPane, (p: EpicsPane) => void] {
 }
 
 export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) => void }): JSX.Element {
-  const state = useEpics(useLootHistory())
+  const progress = useProgress()
+  const state = useEpics(progress.heldCounts)
   const rows = inZone(state.rows, state.zone)
   const filter = useLootFilter()
   const [pane, setPane] = usePane()
@@ -303,8 +305,8 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
     <Stack spacing={2} data-testid="epics-view">
       <Typography variant="h5">Epics</Typography>
       <Typography variant="body2" color="text.secondary">
-        Epic 1.0 pieces to farm and every quest step, by class, tagged Classic (farm now) or Kunark (wait). Drops count from your loot
-        log; tick anything you bought, crafted, handed in or already held.
+        Epic 1.0 pieces to farm and every quest step, by class, tagged Classic (farm now) or Kunark (wait). Held counts reconcile your loot
+        log and inventory export the way the Sky tab does; tick anything they cannot see.
       </Typography>
       <ClassPicker state={state} />
       <Stack direction="row" spacing={2} alignItems="center">
@@ -312,6 +314,12 @@ export default function EpicsView({ onOpenLoot }: { onOpenLoot: (item: string) =
         <FormControlLabel
           control={<Checkbox checked={state.hideDone} onChange={(e) => state.setHideDone(e.target.checked)} data-testid="epics-hide-done" />}
           label="Hide what I have"
+        />
+        <Box sx={{ flexGrow: 1 }} />
+        <InventorySource
+          countSource={progress.countSource}
+          onCountSource={progress.setCountSource}
+          inventoryLoadedAt={progress.inventoryInfo?.readAt ?? null}
         />
       </Stack>
       <Tabs value={pane} onChange={(_e, v: EpicsPane) => setPane(v)} data-testid="epics-pane-tabs">

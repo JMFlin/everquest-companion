@@ -3,14 +3,12 @@
 //
 // All four are localStorage keys, so the tab and the overlay (separate windows, same origin) stay in
 // step: a `storage` event fires in the other window on every change. A stored value that no longer
-// parses reads as empty rather than throwing. Held counts are the loot log's (the same fold the Sky
-// tab uses); the caller passes the loot history its window can read.
+// parses reads as empty rather than throwing. The caller passes the held counts its window can
+// build: the tab reconciles log and inventory export like the Sky tab, the overlay has the log only.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ClassAbbr } from '@shared/classCombo'
 import { EPIC_CLASSES } from '@shared/epics'
-import type { LootEvent } from '@shared/types'
-import { computeHeldCounts } from '../posky/heldCounts'
 import { epicClassRows, type EpicClassRow } from './epicProgress'
 
 const CLASSES_KEY = 'epics.classes'
@@ -74,7 +72,7 @@ export interface EpicsState {
   rows: EpicClassRow[]
 }
 
-export function useEpics(loot: readonly LootEvent[]): EpicsState {
+export function useEpics(held: Readonly<Record<string, number>>): EpicsState {
   const [classes, setClasses] = useStored<ClassAbbr[]>(CLASSES_KEY, readClasses, JSON.stringify)
   const [tickedList, setTicked] = useStored<string[]>(TICKED_KEY, readTicked, JSON.stringify)
   const [hideDone, setHideDone] = useStored(HIDE_DONE_KEY, readHideDone, writeFlag)
@@ -89,7 +87,6 @@ export function useEpics(loot: readonly LootEvent[]): EpicsState {
     [tickedList, setTicked]
   )
 
-  const held = useMemo(() => computeHeldCounts(loot), [loot])
   const ticked = useMemo(() => new Set(tickedList), [tickedList])
   const rows = useMemo(() => epicClassRows(classes, held, ticked), [classes, held, ticked])
 

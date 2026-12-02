@@ -6,7 +6,7 @@
 ([`docs/plans/builds.md`](docs/plans/builds.md)), two additions to the Sky Cleanup tab (a
 **Can destroy** count that keeps 3 extra turn-ins' worth, and a table of Sky drops no quest
 uses, with class epic pieces kept in and marked on both tables), the **Epics** tab and overlay
-(epic 1.0 pieces each class can farm before Kunark, with any piece your advanced loot filter sells or merges shown in red; [`src/shared/epics.ts`](src/shared/epics.ts), [`src/shared/lootFilter.ts`](src/shared/lootFilter.ts)), **saved UI layouts** (Preferences >
+(epic 1.0 pieces each class can farm before Kunark, held counts reconciled from the log and inventory export like the Sky tab, with any piece your advanced loot filter sells or merges shown in red; [`src/shared/epics.ts`](src/shared/epics.ts), [`src/shared/lootFilter.ts`](src/shared/lootFilter.ts)), **saved UI layouts** (Preferences >
 Game: save EverQuest's `UI_*.ini` files under a name per screen and apply one before logging in;
 [`src/shared/uiLayouts.ts`](src/shared/uiLayouts.ts)), and the build changes below. These
 changes are not headed upstream, so the fork tracks upstream by merging, not by sending PRs.
