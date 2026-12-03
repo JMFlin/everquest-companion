@@ -250,9 +250,9 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     steps: [
       { name: 'Glowing Sword Hilt', source: 'Xicotl, spa room (Mistmoore guard is the placeholder) - SoulFire', zones: ['Castle Mistmoore'] },
       { name: 'A Spider Venom Sac', source: 'Tarantulas - SoulFire', zones: ['West Commonlands'] },
-      { name: 'Cloth Shirt', source: 'Vendor: Germe Threadspinner, hut on the north wall - SoulFire', zones: ['West Commonlands', 'East Commonlands'], kind: 'vendor' },
+      { name: 'Cloth Shirt', source: 'Vendor: Germe Threadspinner, hut on the north wall, or Falia Frikniller in West Freeport - SoulFire', zones: ['West Commonlands', 'East Commonlands', 'West Freeport'], kind: 'vendor' },
       { name: 'Token of Truth', source: 'Guard Willia, spawned by Merko Quetalis - SoulFire', zones: ['North Freeport'] },
-      { name: 'Testimony of Truth', source: "Sir Lucan D'Lere (makes Freeport KOS) - SoulFire", zones: ['West Freeport', 'East Freeport'] },
+      { name: 'Testimony of Truth', source: "Sir Lucan D'Lere (makes Freeport KOS) - SoulFire", zones: ['West Freeport'] },
       { name: "Drom's Champagne", need: 4, source: 'Vendor: Gregor Nasin, one at a time to Tykar Renlin - SoulFire', zones: ['East Freeport'], kind: 'vendor' },
       { name: 'Snake Scales', source: 'Snakes - for the Bog Juice', zones: ['East Freeport', 'West Freeport'] },
       { name: 'Water Flask', source: 'Any town vendor - for the Bog Juice', zones: [], kind: 'vendor' },
