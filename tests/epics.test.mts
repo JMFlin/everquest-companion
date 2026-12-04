@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import itemsJson from '../src/main/data/items.json' with { type: 'json' }
 import { EPIC_CLASSES, EPIC_PLANS, stepEra, stepId, type EpicStep } from '../src/shared/epics'
 import { zoneEra } from '../src/shared/planner/era'
-import { epicClassRows, type EpicClassRow, epicZones, inZone, inCurrentZone, withItem } from '../src/renderer/src/features/epics/epicProgress'
+import { epicClassRows, type EpicClassRow, epicZones, inZone, inCurrentZone, stepGroups, withItem } from '../src/renderer/src/features/epics/epicProgress'
 
 const catalog = itemsJson.items as Record<string, { eraTag?: string } | undefined>
 
@@ -63,13 +63,52 @@ test('a step needing several copies waits for all of them', () => {
   assert.equal(shd.steps.find((r) => r.step.name === 'Enchanted Platinum Bar')?.need, 3)
 })
 
-test('optional and Kunark steps do not count toward progress', () => {
+test('optional and Kunark steps do not count toward progress; a piece with routes counts once', () => {
   const [mnk] = epicClassRows(['MNK'], {}, new Set())
-  const counted = mnk.steps.filter((r) => r.step.optional !== true && r.era === 'classic').map((r) => r.step.name)
-  assert.equal(mnk.countedTotal, counted.length)
-  assert.ok(counted.includes('Charred Scale'))
-  assert.ok(!counted.includes('The Idol'), 'optional')
-  assert.ok(!counted.includes('Immortals'), 'Skyfire is Kunark')
+  const plain = mnk.steps.filter((r) => r.step.route === undefined && r.step.optional !== true && r.era === 'classic').map((r) => r.step.name)
+  assert.equal(mnk.countedTotal, plain.length + 1, 'the Robe of the Lost Circle counts once')
+  assert.ok(plain.includes('Charred Scale'))
+  assert.ok(!plain.includes('Immortals'), 'Skyfire is Kunark')
+  const [rog] = epicClassRows(['ROG'], {}, new Set())
+  assert.ok(rog.steps.some((r) => r.step.name === "Stanos' Pouch" && r.step.optional === true))
+})
+
+test('finishing either route settles the piece and skips the other route', () => {
+  const blade = (ticks: string[]): EpicClassRow => epicClassRows(['WAR'], {}, new Set(ticks))[0]
+  const none = blade([])
+  assert.equal(none.doneCount, 0)
+  assert.ok(none.steps.every((r) => !r.skipped))
+  const killed = blade(['WAR:ancient sword blade'])
+  assert.equal(killed.doneCount, 1)
+  assert.deepEqual(killed.steps.filter((r) => r.skipped).map((r) => r.step.name), ['Rebreather', 'Aqualung', 'Block of Permafrost', 'Keg of Vox Tail Ale'])
+  const partly = blade(['WAR:rebreather', 'WAR:aqualung', 'WAR:block of permafrost'])
+  assert.equal(partly.doneCount, 0, 'a route is finished only when every step is')
+  const turnedIn = blade(['WAR:rebreather', 'WAR:aqualung', 'WAR:block of permafrost', 'WAR:keg of vox tail ale'])
+  assert.equal(turnedIn.doneCount, 1)
+  assert.deepEqual(turnedIn.steps.filter((r) => r.skipped).map((r) => r.step.name), ['Ancient Sword Blade'])
+  assert.equal(turnedIn.countedTotal, none.countedTotal)
+})
+
+test('step groups gather the routes of a piece where its first step stood', () => {
+  const [mnk] = epicClassRows(['MNK'], {}, new Set())
+  const groups = stepGroups(mnk.steps)
+  assert.equal(groups[0].kind, 'choice')
+  const first = groups[0]
+  assert.ok(first.kind === 'choice')
+  assert.equal(first.choice.of, 'Robe of the Lost Circle')
+  assert.deepEqual(first.choice.routes.map((r) => [r.name, r.steps.length]), [['Kill Brother Zephyl or Brother Qwinn', 1], ['Robe sub-quest', 8]])
+  assert.equal(groups.length, mnk.steps.length - 8, 'nine routed steps fold into one group')
+  const [war] = epicClassRows(['WAR'], {}, new Set())
+  const names = stepGroups(war.steps).map((g) => (g.kind === 'step' ? g.row.step.name : g.choice.of))
+  assert.equal(names.indexOf('Ancient Sword Blade'), names.indexOf('Spiroc Wingblade') + 1)
+})
+
+test('every route belongs to a piece with at least two routes', () => {
+  for (const p of EPIC_PLANS) {
+    const routes = new Map<string, Set<string>>()
+    for (const s of p.steps) if (s.route) routes.set(s.route.of, (routes.get(s.route.of) ?? new Set()).add(s.route.name))
+    for (const [of, names] of routes) assert.ok(names.size >= 2, `${p.cls} ${of}`)
+  }
 })
 
 test('no classes chosen lists every plan in table order', () => {
@@ -105,7 +144,7 @@ test('the current zone keeps its pieces, folding the raw log name onto the table
   assert.ok(caverns.some((r) => r.plan.cls === 'WAR' && r.steps.some((s) => s.step.name === 'Heart of Frost')))
   for (const r of caverns) for (const s of r.steps) assert.ok(s.step.zones.includes('Permafrost Keep'), s.id)
   const guk = inCurrentZone(all, 'The Ruins of Old Guk 3 (Awakened)', false)
-  assert.ok(guk.some((r) => r.plan.cls === 'MNK' && r.steps.some((s) => s.step.name === 'The Idol')), 'optional steps stay')
+  assert.ok(guk.some((r) => r.plan.cls === 'MNK' && r.steps.some((s) => s.step.name === 'The Idol')), 'route steps stay')
   const done = epicClassRows(['WAR'], {}, new Set(['WAR:heart of frost']))
   const frost = (rows: EpicClassRow[]): boolean => rows.some((r) => r.steps.some((s) => s.step.name === 'Heart of Frost'))
   assert.ok(frost(inCurrentZone(done, 'Permafrost Keep', false)), 'done steps stay by default')
