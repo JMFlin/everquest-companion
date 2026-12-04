@@ -140,10 +140,12 @@ async function stepOverlay(app: ElectronApplication, page: Page, log: FixtureLog
 async function stepItems(page: Page): Promise<void> {
   await page.click('[data-testid="epics-pane-items"]')
   await settleCount(page, '[data-testid="epics-items-WAR"]', 1, { timeoutMs: 10_000 })
-  const have = (await page.textContent('[data-testid="epics-item-WAR:diamond"] td:nth-child(2)')) ?? ''
+  const have = (await page.textContent('[data-testid="epics-item-WAR:diamond"] td:nth-child(3)')) ?? ''
   check('the Items pane counts the looted Diamond', have === '1', have)
   const from = (await page.textContent('[data-testid="epics-item-source-WAR:heart of frost"]')) ?? ''
   check('the Items pane names who drops a piece', from.includes('Goblin wizards'), from)
+  const zone = (await page.textContent('[data-testid="epics-item-zone-WAR:heart of frost"]')) ?? ''
+  check('the Items pane names where a piece drops', zone === 'Permafrost Keep', zone)
   const caption = (await page.textContent('[data-testid="epics-items-count-WAR"]')) ?? ''
   check('the class card counts items held', /^\d+\/\d+ items$/.test(caption), caption)
   await page.click('[data-testid="nav-overview"]')
