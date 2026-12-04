@@ -15,7 +15,7 @@ function haveText(r: EpicStepRow): string {
 
 function ClassCard({ row, hideDone }: { row: EpicClassRow; hideDone: boolean }): JSX.Element {
   const items = row.steps.filter((r) => r.step.kind !== 'task')
-  const shown = items.filter((r) => !(hideDone && r.done))
+  const shown = items.filter((r) => !(hideDone && (r.done || r.skipped)))
   const have = items.filter((r) => r.done).length
   return (
     <Paper variant="outlined" sx={{ p: 1.5 }} data-testid={`epics-items-${row.plan.cls}`}>

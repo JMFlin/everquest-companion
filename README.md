@@ -44,6 +44,8 @@ off logging, the app simply has nothing to show.
 - **Epics** — every item each class epic 1.0 asks you to go out and get (audited against the
   EQProgression guides), one row per class like the Sky tab. Drops count from your loot log; tick anything you bought, crafted, handed in or already
   held. Every row is tagged Classic or Kunark by where you farm it; progress counts the Classic ones.
+  A piece with alternative routes (the Monk robe, the Warrior sword blade) is grouped as "pick one
+  route"; it counts once, and finishing one route marks the other skipped.
   Each class also lists every step of its epic quest, read from the wiki's checklist and tagged
   Kunark when the step names a Kunark zone; tick them as you go (a "loot X" step ticks itself).
   Regenerate with `npx tsx scripts/gen-epic-steps.mts`. An Items sub-tab shows one card per class

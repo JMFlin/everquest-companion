@@ -2,7 +2,7 @@
 // the Sky tab's quests. Rows and stored state come from useEpics (shared with the Epics overlay);
 // the data and its sources live in shared/epics.ts.
 
-import { useEffect, useState, type JSX } from 'react'
+import { Fragment, useEffect, useState, type JSX } from 'react'
 import {
   Accordion,
   AccordionDetails,
@@ -28,12 +28,12 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { EPIC_CLASSES, type EpicEra, type EpicStepKind } from '@shared/epics'
 import { classDisplayName } from '@shared/spellLevels'
-import { losesItem, type LootFilter } from '@shared/lootFilter'
+import { losesItem, type LootFilter, type LootFilterAction } from '@shared/lootFilter'
 import type { View } from '../../appViews'
 import { useProgress } from '../posky/useProgress'
 import { InventorySource } from '../posky/QuestFilterBar'
 import { useCurrentComboClasses } from '../leveling/useLevelUnlocks'
-import { epicZones, inZone, withItem, type EpicClassRow, type EpicQuestRow, type EpicStepRow } from './epicProgress'
+import { epicZones, inZone, stepGroups, withItem, type EpicChoice, type EpicClassRow, type EpicQuestRow, type EpicStepRow } from './epicProgress'
 import { useEpics, type EpicsState } from './useEpics'
 import { EpicItems } from './EpicItems'
 
@@ -153,14 +153,32 @@ interface StepRowProps {
   onOpenLoot: (item: string) => void
 }
 
-function StepRow({ r, state, filter, onOpenLoot }: StepRowProps): JSX.Element {
+function StepChips({ r, action }: { r: EpicStepRow; action: LootFilterAction | undefined }): JSX.Element {
   const kind = r.step.kind ?? 'drop'
   const era = ERA_CHIP[r.era]
+  return (
+    <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+      <Chip size="small" color={era.color} variant="outlined" label={era.label} />
+      {losesItem(action) && <Chip size="small" color="error" label={`loot filter: ${action}`} />}
+      {r.step.optional && <Chip size="small" variant="outlined" label="optional" />}
+      {r.skipped && <Chip size="small" variant="outlined" label="other route done" />}
+      {kind !== 'drop' && <Chip size="small" variant="outlined" label={KIND_LABEL[kind]} />}
+    </Stack>
+  )
+}
+
+function StepRow({ r, state, filter, onOpenLoot }: StepRowProps): JSX.Element {
   const action = r.step.kind === 'task' ? undefined : filter[r.step.name.toLowerCase()]
   const lost = losesItem(action)
   return (
-    <TableRow data-testid={`epics-step-${r.id}`} data-done={r.done ? 'true' : 'false'} data-loot-filter={action}>
-      <TableCell padding="checkbox">
+    <TableRow
+      data-testid={`epics-step-${r.id}`}
+      data-done={r.done ? 'true' : 'false'}
+      data-skipped={r.skipped ? 'true' : 'false'}
+      data-loot-filter={action}
+      sx={{ opacity: r.skipped ? 0.5 : undefined }}
+    >
+      <TableCell padding="checkbox" sx={r.step.route === undefined ? undefined : { borderLeft: 3, borderLeftColor: 'secondary.main' }}>
         <Checkbox size="small" checked={r.ticked} onChange={() => state.toggleTick(r.id)} slotProps={{ input: { 'aria-label': `I have ${r.step.name}` } }} />
       </TableCell>
       <TableCell sx={{ color: lost ? 'error.main' : r.done ? 'success.main' : undefined, fontWeight: 600 }}>
@@ -170,12 +188,7 @@ function StepRow({ r, state, filter, onOpenLoot }: StepRowProps): JSX.Element {
       <TableCell>{r.step.source}</TableCell>
       <TableCell>{r.step.zones.join(', ')}</TableCell>
       <TableCell>
-        <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
-          <Chip size="small" color={era.color} variant="outlined" label={era.label} />
-          {lost && <Chip size="small" color="error" label={`loot filter: ${action}`} />}
-          {r.step.optional && <Chip size="small" variant="outlined" label="optional" />}
-          {kind !== 'drop' && <Chip size="small" variant="outlined" label={KIND_LABEL[kind]} />}
-        </Stack>
+        <StepChips r={r} action={action} />
       </TableCell>
     </TableRow>
   )
@@ -231,6 +244,47 @@ function QuestSteps({ rows, state }: { rows: EpicQuestRow[]; state: EpicsState }
   )
 }
 
+const STEP_COLUMNS = 6
+const ROUTE_LETTERS = 'ABCDEFGH'
+
+/** A piece you can get more than one way: a heading, then each route's steps, split by "or". */
+function ChoiceRows({ choice, ...rest }: { choice: EpicChoice } & Omit<StepRowProps, 'r'>): JSX.Element {
+  return (
+    <>
+      <TableRow data-testid={`epics-choice-${choice.of.toLowerCase()}`}>
+        <TableCell colSpan={STEP_COLUMNS} sx={{ bgcolor: 'action.hover', py: 0.5 }}>
+          <Typography variant="subtitle2" color="secondary">
+            {choice.of} · pick one route
+          </Typography>
+        </TableCell>
+      </TableRow>
+      {choice.routes.map((route, i) => (
+        <Fragment key={route.name}>
+          {i > 0 && (
+            <TableRow>
+              <TableCell colSpan={STEP_COLUMNS} sx={{ py: 0.25, textAlign: 'center' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, letterSpacing: 2 }}>
+                  OR
+                </Typography>
+              </TableCell>
+            </TableRow>
+          )}
+          <TableRow data-testid={`epics-route-${choice.of.toLowerCase()}-${String(i)}`}>
+            <TableCell colSpan={STEP_COLUMNS} sx={{ py: 0.25, borderLeft: 3, borderLeftColor: 'secondary.main' }}>
+              <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                Route {ROUTE_LETTERS[i]}: {route.name}
+              </Typography>
+            </TableCell>
+          </TableRow>
+          {route.steps.map((r) => (
+            <StepRow key={r.id} r={r} {...rest} />
+          ))}
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
 interface ClassAccordionProps {
   row: EpicClassRow
   state: EpicsState
@@ -239,7 +293,7 @@ interface ClassAccordionProps {
 }
 
 function ClassAccordion({ row, state, filter, onOpenLoot }: ClassAccordionProps): JSX.Element {
-  const steps = row.steps.filter((r) => !(state.hideDone && r.done))
+  const steps = row.steps.filter((r) => !(state.hideDone && (r.done || r.skipped)))
   return (
     <Accordion disableGutters data-testid={`epics-class-row-${row.plan.cls}`}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
@@ -270,9 +324,13 @@ function ClassAccordion({ row, state, filter, onOpenLoot }: ClassAccordionProps)
               </TableRow>
             </TableHead>
             <TableBody>
-              {steps.map((r) => (
-                <StepRow key={r.id} r={r} state={state} filter={filter} onOpenLoot={onOpenLoot} />
-              ))}
+              {stepGroups(steps).map((g) =>
+                g.kind === 'step' ? (
+                  <StepRow key={g.row.id} r={g.row} state={state} filter={filter} onOpenLoot={onOpenLoot} />
+                ) : (
+                  <ChoiceRows key={g.choice.of} choice={g.choice} state={state} filter={filter} onOpenLoot={onOpenLoot} />
+                )
+              )}
             </TableBody>
           </Table>
         )}

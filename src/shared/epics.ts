@@ -35,7 +35,26 @@ export interface EpicStep {
   kind?: EpicStepKind
   /** only one route of the epic needs it */
   optional?: boolean
+  /**
+   * One of two or more ways to the same piece: steps sharing `of` are alternatives, and steps
+   * sharing `of` and `name` are one route. Finishing any route settles the piece.
+   */
+  route?: EpicRoute
 }
+
+export interface EpicRoute {
+  /** the piece every route ends in */
+  of: string
+  /** what this route is, as a player would pick it */
+  name: string
+}
+
+const LOST_CIRCLE = 'Robe of the Lost Circle'
+const ROBE_KILL: EpicRoute = { of: LOST_CIRCLE, name: 'Kill Brother Zephyl or Brother Qwinn' }
+const ROBE_QUEST: EpicRoute = { of: LOST_CIRCLE, name: 'Robe sub-quest' }
+const SWORD_BLADE = 'Ancient Sword Blade'
+const BLADE_KILL: EpicRoute = { of: SWORD_BLADE, name: 'Kill Denkin Strongpick' }
+const BLADE_TURN_IN: EpicRoute = { of: SWORD_BLADE, name: 'Hand Denkin Strongpick the keg, rebreathers and permafrost' }
 
 export interface EpicPlan {
   cls: ClassAbbr
@@ -210,15 +229,15 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
     cls: 'MNK',
     epic: 'Celestial Fists',
     steps: [
-      { name: 'Robe of the Lost Circle', source: 'Brother Zephyl or Brother Qwinn, lvl 61, 20-40% drop, -500 Ashen Order', zones: ['Rathe Mountains', 'South Karana'] },
-      { name: 'Code of Zan Fi', source: 'Targin the Rock, king room (15% spawn) - robe sub-quest only', zones: ["Nagafen's Lair"], optional: true },
-      { name: 'The Idol', source: 'Raster of Guk (10% spawn) - robe sub-quest only', zones: ['Lower Guk'], optional: true },
-      { name: 'Purple Headband', source: 'Headband quest chain - robe sub-quest only', zones: [], kind: 'quest', optional: true },
-      { name: 'Red Sash of Order', source: "Sash quest chain, or Ran'Un / Thena Lonnes - robe sub-quest only", zones: [], kind: 'quest', optional: true },
-      { name: 'Shadow Wolf Pelt', source: 'Shadow wolves - robe sub-quest only', zones: ['West Commonlands', 'East Commonlands', 'Nektulos Forest', 'West Karana', 'South Karana'], optional: true },
-      { name: 'Silk Swatch', source: 'Tailoring: 2 Spider Silk - robe sub-quest only', zones: [], kind: 'craft', optional: true },
-      { name: 'Gather Shadows', source: 'Necromancer / Shadow Knight spell vendor - robe sub-quest only', zones: [], kind: 'vendor', optional: true },
-      { name: "Jonthan's Whistling Warsong", source: 'Bard song vendor - robe sub-quest only', zones: [], kind: 'vendor', optional: true },
+      { name: 'Robe of the Lost Circle', source: 'Brother Zephyl or Brother Qwinn, lvl 61, 20-40% drop, -500 Ashen Order', zones: ['Rathe Mountains', 'South Karana'], route: ROBE_KILL },
+      { name: 'Code of Zan Fi', source: 'Targin the Rock, king room (15% spawn)', zones: ["Nagafen's Lair"], route: ROBE_QUEST },
+      { name: 'The Idol', source: 'Raster of Guk (10% spawn)', zones: ['Lower Guk'], route: ROBE_QUEST },
+      { name: 'Purple Headband', source: 'Headband quest chain', zones: [], kind: 'quest', route: ROBE_QUEST },
+      { name: 'Red Sash of Order', source: "Sash quest chain, or Ran'Un / Thena Lonnes", zones: [], kind: 'quest', route: ROBE_QUEST },
+      { name: 'Shadow Wolf Pelt', source: 'Shadow wolves', zones: ['West Commonlands', 'East Commonlands', 'Nektulos Forest', 'West Karana', 'South Karana'], route: ROBE_QUEST },
+      { name: 'Silk Swatch', source: 'Tailoring: 2 Spider Silk', zones: [], kind: 'craft', route: ROBE_QUEST },
+      { name: 'Gather Shadows', source: 'Necromancer / Shadow Knight spell vendor', zones: [], kind: 'vendor', route: ROBE_QUEST },
+      { name: "Jonthan's Whistling Warsong", source: 'Bard song vendor', zones: [], kind: 'vendor', route: ROBE_QUEST },
       { name: 'A Metal Pipe', need: 2, source: 'Iksar betrayer (Fi) and drolvarg pawbuster (Zan), always drop', zones: ['Chardok', "Karnor's Castle"] },
       { name: 'Charred Scale', source: 'Eejag, spawned by a fire sprite', zones: ['Lavastorm Mountains'] },
       { name: 'Key of Swords', source: 'Key Master, island 1 - for island 1.5', zones: ['Plane of Sky'], kind: 'quest' },
@@ -376,11 +395,11 @@ export const EPIC_PLANS: readonly EpicPlan[] = [
       RED_SCALES,
       { name: 'Hand of the Maestro', source: 'Hand of the Maestro', zones: ['Plane of Hate'] },
       { name: 'Spiroc Wingblade', source: 'The Spiroc Lord, island 5 (death touches)', zones: ['Plane of Sky'] },
-      { name: 'Ancient Sword Blade', source: 'Denkin Strongpick (always drops, 30-55 min)', zones: ['Ocean of Tears'] },
-      { name: 'Rebreather', need: 2, source: 'Tinkering 175 - only for the alternate blade route', zones: [], kind: 'craft', optional: true },
-      { name: 'Aqualung', source: 'Tinkering 148 - only for the alternate blade route', zones: [], kind: 'craft', optional: true },
-      { name: 'Block of Permafrost', source: 'Ice giants - only for the alternate blade route', zones: ['Permafrost Keep'], optional: true },
-      { name: 'Keg of Vox Tail Ale', source: 'Maula Fishcatcher (Commonlands) or Mariz Ixtaz (Neriak) - only for the alternate blade route', zones: [], kind: 'vendor', optional: true },
+      { name: 'Ancient Sword Blade', source: 'Denkin Strongpick (always drops, 30-55 min)', zones: ['Ocean of Tears'], route: BLADE_KILL },
+      { name: 'Rebreather', need: 2, source: 'Tinkering 175', zones: [], kind: 'craft', route: BLADE_TURN_IN },
+      { name: 'Aqualung', source: 'Tinkering 148', zones: [], kind: 'craft', route: BLADE_TURN_IN },
+      { name: 'Block of Permafrost', source: 'Ice giants', zones: ['Permafrost Keep'], route: BLADE_TURN_IN },
+      { name: 'Keg of Vox Tail Ale', source: 'Maula Fishcatcher (Commonlands) or Mariz Ixtaz (Neriak)', zones: [], kind: 'vendor', route: BLADE_TURN_IN },
       { name: 'Severely Damaged Dragon Head Hilt', source: 'Ground spawn by the Black King, chessboard (rare)', zones: ['Timorous Deep'], kind: 'ground' },
       { name: 'Giant Sized Monocle', source: 'Mountain giant patriarch (rare) - for the Rejesiam Ore', zones: ['The Dreadlands'] },
       { name: 'Ball of Everliving Golem', source: 'Dread, Fright or Terror (uncommon)', zones: ['Plane of Fear'] },

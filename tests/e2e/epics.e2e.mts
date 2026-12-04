@@ -52,6 +52,18 @@ async function stepTab(page: Page, log: FixtureLog): Promise<void> {
   check('the summary counts quest steps', /^\d+\/\d+ steps done$/.test(caption), caption)
   const frost = (await page.textContent('[data-testid="epics-step-WAR:heart of frost"]')) ?? ''
   check('a row names the zone it drops in', frost.includes('Permafrost Keep'), frost.slice(0, 120))
+  const choice = (await page.textContent('[data-testid="epics-choice-ancient sword blade"]')) ?? ''
+  check('a piece with two routes gets one heading', choice.includes('pick one route'), choice)
+  const routes = await countOf(page, '[data-testid^="epics-route-ancient sword blade-"]')
+  check('each route is listed under it', routes === 2, String(routes))
+  await page.click('[data-testid="epics-step-WAR:ancient sword blade"] input[type="checkbox"]')
+  const skipped = await settle(
+    () => page.getAttribute('[data-testid="epics-step-WAR:rebreather"]', 'data-skipped'),
+    (v) => v === 'true',
+    { timeoutMs: 10_000 }
+  )
+  check('ticking one route marks the other route skipped', skipped === 'true', String(skipped))
+  await page.click('[data-testid="epics-step-WAR:ancient sword blade"] input[type="checkbox"]')
   check('Diamond starts not done', (await doneAttr(page, 'WAR:diamond')) === 'false')
   const filtered = await settle(
     () => page.getAttribute('[data-testid="epics-step-WAR:diamond"]', 'data-loot-filter').catch(() => null),
