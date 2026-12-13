@@ -16,6 +16,8 @@ two upgrade currency families separately and plan from a shared pool, gear befor
 Fragment spell XP, item XP and item caps follow the [wiki Mote Guide](https://eqlwiki.com/Mote_Guide#Fragments_of_Potential_Tiers),
 and fragments condense two into one of the next fragment grade, like motes. Every grade plans for
 both gear and spells; an Infinite fragment (1,024 spell XP) never fits a spell under the 1,023 XP ceiling.
+The spell and gear sections each have a Motes / Fragments / Both toggle; a family one section
+excludes stays in the pool for the other.
 
 ## Building and installing
 
