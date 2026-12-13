@@ -1,10 +1,11 @@
 // usePlanner — the upgrade planner's state and plan, shared by the Motes tab (MUI) and the motes
 // overlay (plain divs): rank picks for a spell and a gear piece, the gear's banked progress,
-// spare copies, whether to condense and the highest mote the plans may use. Each surface only draws it.
+// spare copies, whether to condense, the highest mote the plans may use and which currencies
+// (motes, fragments or both) each section may spend. Each surface only draws it.
 
 import { useMemo, useState } from 'react'
 import { MOTES, planMotes } from '@shared/planner/motes'
-import type { UpgradeCurrencyName, MotePlan, Selection, Step, StepGroup } from '@shared/planner/motes'
+import type { CurrencyUse, UpgradeCurrencyName, MotePlan, Selection, Step, StepGroup } from '@shared/planner/motes'
 
 export interface RankPick {
   sel?: Selection
@@ -12,6 +13,12 @@ export interface RankPick {
 }
 
 export const RANKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+export const CURRENCY_USES: { value: CurrencyUse; label: string }[] = [
+  { value: 'motes', label: 'Motes' },
+  { value: 'fragments', label: 'Fragments' },
+  { value: 'both', label: 'Both' }
+]
 
 /** First click picks the current rank, the second the goal; a click at or below `from` restarts. */
 function nextPick(pick: RankPick, n: number): RankPick {
@@ -32,6 +39,8 @@ export interface Planner {
   condense: boolean
   /** Highest mote (index into MOTES) the plans may use; held motes above it are left over. */
   maxMote: number
+  spellUse: CurrencyUse
+  gearUse: CurrencyUse
   plan: MotePlan
   pickSpell: (n: number) => void
   pickGear: (n: number) => void
@@ -40,6 +49,8 @@ export interface Planner {
   setSpares: (spares: number[]) => void
   setCondense: (condense: boolean) => void
   setMaxMote: (maxMote: number) => void
+  setSpellUse: (use: CurrencyUse) => void
+  setGearUse: (use: CurrencyUse) => void
 }
 
 export function usePlanner(held: Partial<Record<UpgradeCurrencyName, number>>): Planner {
@@ -51,13 +62,15 @@ export function usePlanner(held: Partial<Record<UpgradeCurrencyName, number>>): 
   const [spares, setSpares] = useState<number[]>([])
   const [condense, setCondense] = useState(false)
   const [maxMote, setMaxMote] = useState(MOTES.length - 1)
+  const [spellUse, setSpellUse] = useState<CurrencyUse>('both')
+  const [gearUse, setGearUse] = useState<CurrencyUse>('both')
   const plan = useMemo(
     () =>
       planMotes(held, {
-        spell: spell.sel ? { ...spell.sel, fraction: spellFraction } : undefined,
-        gear: gear.sel ? { ...gear.sel, fraction, spares, condense } : undefined
+        spell: spell.sel ? { ...spell.sel, fraction: spellFraction, use: spellUse } : undefined,
+        gear: gear.sel ? { ...gear.sel, fraction, spares, condense, use: gearUse } : undefined
       }, maxMote),
-    [held, spell, gear, spellFraction, fraction, spares, condense, maxMote]
+    [held, spell, gear, spellFraction, fraction, spares, condense, maxMote, spellUse, gearUse]
   )
   return {
     spell,
@@ -67,6 +80,8 @@ export function usePlanner(held: Partial<Record<UpgradeCurrencyName, number>>): 
     spares,
     condense,
     maxMote,
+    spellUse,
+    gearUse,
     plan,
     pickSpell: (n) => {
       const next = nextPick(spell, n)
@@ -82,7 +97,9 @@ export function usePlanner(held: Partial<Record<UpgradeCurrencyName, number>>): 
     setFraction,
     setSpares,
     setCondense,
-    setMaxMote
+    setMaxMote,
+    setSpellUse,
+    setGearUse
   }
 }
 

@@ -23,6 +23,9 @@ async function plansUseFragments(page: Page, prefix: string): Promise<void> {
   const text = await settle(() => page.locator('body').innerText(), (t) => t.includes('Apply 4× Major fragment'))
   assert.ok(text.includes('Apply 4× Major fragment'), text)
   assert.ok(!text.includes('unverified') && !text.includes('not planned'), text)
+  await page.locator(`[data-testid="${prefix}-spell-use"]`).getByRole('button', { name: 'Motes', exact: true }).evaluate((b) => (b as HTMLElement).click())
+  const motesOnly = await settle(() => page.locator('body').innerText(), (t) => t.includes('Not enough'))
+  assert.ok(motesOnly.includes('Not enough') && !motesOnly.includes('Apply 1× Major fragment'), motesOnly)
 }
 
 await buildIfStale()
