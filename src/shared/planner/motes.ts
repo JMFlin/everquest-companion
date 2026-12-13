@@ -19,6 +19,8 @@
 //   by raising the cap. Off unless the gear selection opts in.
 // - Mote cap: `maxMote` (an index into MOTES) excludes both currency families above that grade; they
 //   stay in `remaining`. Condensing may still build higher tiers out of the motes below it.
+// - Currency choice: each section may use motes, fragments or both (`use`, default both). A
+//   section never sees the families it excludes; they stay in the pool for the other section.
 //
 // ALLOCATION (one shared pool)
 // 1. Gear first (`moteGearSearch.ts`). DP over (pool, the piece's XP, every spare copy's XP)
@@ -47,6 +49,24 @@ export interface Selection {
   to: number
   /** XP already banked toward `from + 1` (the in-game "x / y" x), 0 <= fraction < 2^from. */
   fraction?: number
+  /** Which currency families the section may spend (default both). */
+  use?: CurrencyUse
+}
+
+export type CurrencyUse = 'motes' | 'fragments' | 'both'
+
+function allows(use: CurrencyUse, i: number): boolean {
+  return i < MOTES.length ? use !== 'fragments' : use !== 'motes'
+}
+
+/** Runs `plan` over only the families `use` allows; the excluded ones stay in `counts`. */
+function within<T>(counts: number[], use: CurrencyUse = 'both', plan: (usable: number[]) => T): T {
+  const usable = counts.map((n, i) => (allows(use, i) ? n : 0))
+  const result = plan(usable)
+  usable.forEach((n, i) => {
+    if (allows(use, i)) counts[i] = n
+  })
+  return result
 }
 
 /** The gear section's selection, plus the tiers of spare copies of the same item to merge. */
@@ -263,8 +283,9 @@ export function planMotes(
     throw new Error(`maxMote must be an integer 0..${MOTES.length - 1}, got ${maxMote}`)
   }
   const counts = UPGRADE_CURRENCIES.map((m) => (m.itemCap <= maxMote ? (held[m.name] ?? 0) : 0))
-  const gear = sel.gear ? planGear(counts, sel.gear) : undefined
-  const spell = sel.spell ? planSpell(counts, sel.spell) : undefined
+  const { gear: gearSel, spell: spellSel } = sel
+  const gear = gearSel ? within(counts, gearSel.use, (c) => planGear(c, gearSel)) : undefined
+  const spell = spellSel ? within(counts, spellSel.use, (c) => planSpell(c, spellSel)) : undefined
   const remaining = Object.fromEntries(
     UPGRADE_CURRENCIES.map((m, i) => [m.name, counts[i] + (m.itemCap > maxMote ? (held[m.name] ?? 0) : 0)])
   ) as Record<UpgradeCurrencyName, number>

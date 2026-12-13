@@ -7,12 +7,12 @@ import type { CSSProperties, JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CurrencyScanResult } from '@shared/currencyScan'
 import type { ItemCountOverride } from '@shared/itemOverrides'
-import { FRAGMENTS, MOTES, SPARE_MAX_TIER, stepGroups, type SectionPlan } from '@shared/planner/motes'
+import { FRAGMENTS, MOTES, SPARE_MAX_TIER, stepGroups, type CurrencyUse, type SectionPlan } from '@shared/planner/motes'
 import type { LootSnap } from '@shared/types'
 import { heldMotes } from '../features/motes/heldMotes'
 import { scanSummary } from '../features/motes/ScanPreview'
 import { useAutoRescan } from '../features/motes/useAutoRescan'
-import { RANKS, gradeName, groupTitle, inPick, outcomeText, pickLabel, stepText, usePlanner, type RankPick } from '../features/motes/usePlanner'
+import { CURRENCY_USES, RANKS, gradeName, groupTitle, inPick, outcomeText, pickLabel, stepText, usePlanner, type RankPick } from '../features/motes/usePlanner'
 import { useOverlayChrome } from './useOverlayChrome'
 import { useOverlayModule } from './useOverlayModule'
 import { OverlayHeader } from './OverlayHeader'
@@ -48,9 +48,16 @@ function useHeldStatements(): ItemCountOverride[] {
   return statements
 }
 
-function Picker(props: { label: string; pick: RankPick; onPick: (n: number) => void }): JSX.Element {
+function Picker(props: {
+  label: string
+  pick: RankPick
+  onPick: (n: number) => void
+  use: CurrencyUse
+  onUse: (use: CurrencyUse) => void
+}): JSX.Element {
+  const id = props.label.toLowerCase()
   return (
-    <div style={{ marginTop: 6 }} data-testid={`motes-overlay-pick-${props.label.toLowerCase()}`}>
+    <div style={{ marginTop: 6 }} data-testid={`motes-overlay-pick-${id}`}>
       <div style={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ width: 36 }}>{props.label}</span>
         {RANKS.map((n) => (
@@ -59,7 +66,14 @@ function Picker(props: { label: string; pick: RankPick; onPick: (n: number) => v
           </button>
         ))}
       </div>
-      <div style={{ color: DIM, paddingLeft: 38 }}>{pickLabel(props.pick)}</div>
+      <div style={{ display: 'flex', gap: 2, alignItems: 'center', paddingLeft: 38 }} data-testid={`motes-overlay-${id}-use`}>
+        <span style={{ color: DIM, marginRight: 4 }}>{pickLabel(props.pick)}</span>
+        {CURRENCY_USES.map((u) => (
+          <button key={u.value} style={button(props.use === u.value)} onClick={() => props.onUse(u.value)}>
+            {u.label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -243,14 +257,14 @@ export default function MotesOverlay(): JSX.Element {
             </div>
           ))}
         </div>
-        <Picker label="Spell" pick={p.spell} onPick={p.pickSpell} />
+        <Picker label="Spell" pick={p.spell} onPick={p.pickSpell} use={p.spellUse} onUse={p.setSpellUse} />
         {p.spell.sel && (
           <div style={{ paddingLeft: 38 }}>
             <ProgressPlain from={p.spell.sel.from} fraction={p.spellFraction} onFraction={p.setSpellFraction} />
           </div>
         )}
         {p.plan.spell && <Steps plan={p.plan.spell} />}
-        <Picker label="Gear" pick={p.gear} onPick={p.pickGear} />
+        <Picker label="Gear" pick={p.gear} onPick={p.pickGear} use={p.gearUse} onUse={p.setGearUse} />
         {p.gear.sel && (
           <GearExtrasPlain
             from={p.gear.sel.from}

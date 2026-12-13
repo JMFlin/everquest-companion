@@ -2,7 +2,7 @@
 // heldMotes (the motes overlay uses the same rule); the planner state from usePlanner (also shared
 // with the overlay). Runes are scanned and saved for the Sky tracker, but not shown here.
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Alert,
@@ -24,15 +24,16 @@ import {
   Typography
 } from '@mui/material'
 import type { CurrencyScanResult } from '@shared/currencyScan'
+import type { CurrencyUse } from '@shared/planner/motes'
 import { FRAGMENTS, MOTES, UPGRADE_CURRENCIES, stepGroups, type SectionPlan } from '@shared/planner/motes'
 import { useProgress } from '../posky/useProgress'
 import { ScanPreview } from './ScanPreview'
 import { GearExtras, ProgressField } from './GearExtras'
 import { heldMotes } from './heldMotes'
 import { useAutoRescan } from './useAutoRescan'
-import { RANKS, gradeName, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type Planner, type RankPick } from './usePlanner'
+import { CURRENCY_USES, RANKS, gradeName, groupTitle, inPick, outcomeText, pickLabel, shortMote, stepText, usePlanner, type Planner, type RankPick } from './usePlanner'
 
-function RankPicker(props: { label: string; pick: RankPick; onPick: (n: number) => void }): JSX.Element {
+function RankPicker(props: { label: string; pick: RankPick; onPick: (n: number) => void; children?: ReactNode }): JSX.Element {
   return (
     <Stack direction="row" spacing={1} alignItems="center">
       <Typography sx={{ width: 64 }}>{props.label}</Typography>
@@ -46,7 +47,26 @@ function RankPicker(props: { label: string; pick: RankPick; onPick: (n: number) 
       <Typography variant="body2" color="text.secondary">
         {pickLabel(props.pick)}
       </Typography>
+      {props.children}
     </Stack>
+  )
+}
+
+function UsePicker(props: { use: CurrencyUse; onUse: (use: CurrencyUse) => void; testId: string }): JSX.Element {
+  return (
+    <ToggleButtonGroup
+      size="small"
+      exclusive
+      value={props.use}
+      onChange={(_, v: CurrencyUse | null) => v && props.onUse(v)}
+      data-testid={props.testId}
+    >
+      {CURRENCY_USES.map((u) => (
+        <ToggleButton key={u.value} value={u.value}>
+          {u.label}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
   )
 }
 
@@ -86,7 +106,9 @@ function PlannerPanel({ p }: { p: Planner }): JSX.Element {
         Upgrade planner
       </Typography>
       <Stack spacing={2}>
-        <RankPicker label="Spell" pick={p.spell} onPick={p.pickSpell} />
+        <RankPicker label="Spell" pick={p.spell} onPick={p.pickSpell}>
+          <UsePicker use={p.spellUse} onUse={p.setSpellUse} testId="motes-spell-use" />
+        </RankPicker>
         {p.spell.sel && (
           <Box sx={{ pl: 9 }}>
             <ProgressField
@@ -98,7 +120,9 @@ function PlannerPanel({ p }: { p: Planner }): JSX.Element {
           </Box>
         )}
         {p.plan.spell && <PlanSteps plan={p.plan.spell} />}
-        <RankPicker label="Gear" pick={p.gear} onPick={p.pickGear} />
+        <RankPicker label="Gear" pick={p.gear} onPick={p.pickGear}>
+          <UsePicker use={p.gearUse} onUse={p.setGearUse} testId="motes-gear-use" />
+        </RankPicker>
         {p.gear.sel && (
           <GearExtras
             from={p.gear.sel.from}

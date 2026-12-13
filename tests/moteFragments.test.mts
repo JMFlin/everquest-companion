@@ -167,3 +167,27 @@ test('mote condensation carries through fragment stages without creating fragmen
     kind: 'condense', mote: MOTES[4].name, into: MOTES[5].name, pairs: 2
   }])
 })
+
+test('a section spends only the currency families it is allowed', () => {
+  const minorMote = 'Mote of Minor Potential'
+  const minorFrag = 'Fragment of Minor Potential'
+  const held = { [minorMote]: 4, [minorFrag]: 4 }
+  const motesOnly = planMotes(held, { spell: { from: 0, to: 2, use: 'motes' } })
+  assert.equal(motesOnly.spell?.steps.every((s) => s.kind === 'apply' && s.mote === minorMote), true)
+  assert.equal(motesOnly.remaining[minorFrag], 4)
+  const fragsOnly = planMotes(held, { gear: { from: 0, to: 2, use: 'fragments' } })
+  assert.equal(fragsOnly.gear?.steps.every((s) => s.kind === 'apply' && s.mote === minorFrag), true)
+  assert.equal(fragsOnly.remaining[minorMote], 4)
+})
+
+test('a family one section excludes stays in the pool for the other', () => {
+  const major = 'Mote of Major Potential'
+  const plan = planMotes({ [major]: 1, 'Fragment of Major Potential': 1 }, {
+    gear: { from: 4, to: 5, use: 'fragments' },
+    spell: { from: 4, to: 5, use: 'motes' }
+  })
+  assert.equal(plan.gear?.shortfallXp, 8)
+  assert.equal(plan.spell?.shortfallXp, 0)
+  assert.equal(plan.remaining[major], 0)
+  assert.equal(plan.remaining['Fragment of Major Potential'], 0)
+})
